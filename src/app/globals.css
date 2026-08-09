@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-ink-950 text-slate-200 antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 80% -10%, rgba(56, 189, 248, 0.08), transparent 60%),
+    radial-gradient(900px 500px at 0% 10%, rgba(230, 178, 67, 0.06), transparent 55%);
+  background-attachment: fixed;
+}
+
+@layer components {
+  .container-app {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-ink-950;
+  }
+
+  .btn-gold {
+    @apply btn bg-gradient-to-b from-gold-400 to-gold-600 text-ink-950 shadow-glow hover:from-gold-400 hover:to-gold-500 hover:shadow-[0_0_0_1px_rgba(230,178,67,0.4),0_24px_70px_-24px_rgba(230,178,67,0.55)] focus:ring-gold-500;
+  }
+
+  .btn-ghost {
+    @apply btn border border-white/10 bg-white/5 text-slate-100 hover:bg-white/10 focus:ring-white/30;
+  }
+
+  .card {
+    @apply rounded-2xl border border-white/10 bg-ink-900/70 p-6 shadow-card backdrop-blur;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-slate-300;
+  }
+
+  .label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-white/10 bg-ink-800/80 px-4 py-3 text-slate-100 placeholder:text-slate-500 focus:border-gold-500/60 focus:outline-none focus:ring-2 focus:ring-gold-500/30;
+  }
+}
+
+.grade-ring {
+  background: conic-gradient(var(--ring-color) calc(var(--pct) * 1%), rgba(255, 255, 255, 0.08) 0);
+}
