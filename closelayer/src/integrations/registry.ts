@@ -1,12 +1,12 @@
 import { mockPayKeeper } from "./mock/escrow";
 import { mockEbury } from "./mock/fx";
 import { mockSumsub } from "./mock/identity";
-import { mockBridge, mockChainalysis, mockCircle, mockDocuSign, mockStripe } from "./mock/other";
+import { mockBrokerageConnector, mockDocuSign, mockMarsh, mockStripe } from "./mock/other";
 import type { IntegrationRegistry, ProviderInfo } from "./types";
 
 const MOCKS: IntegrationRegistry = {
-  escrow: mockPayKeeper, payments: mockBridge, stablecoin: mockCircle, identity: mockSumsub,
-  blockchainCompliance: mockChainalysis, signatures: mockDocuSign, fx: mockEbury, billing: mockStripe,
+  escrow: mockPayKeeper, fx: mockEbury, protection: mockMarsh, identity: mockSumsub,
+  signatures: mockDocuSign, brokerageSystems: mockBrokerageConnector, billing: mockStripe,
 };
 
 /** Returns the configured adapters. Only "mock" exists; anything else fails closed. */

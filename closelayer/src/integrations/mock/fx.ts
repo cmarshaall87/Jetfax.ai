@@ -15,10 +15,12 @@ function formatRate(scaled: bigint): string {
 }
 
 export const mockEbury: FxProvider = {
-  key: "ebury_mock", vendor: "Ebury", category: "fx", mode: "mock",
-  description: "Simulated institutional indicative FX quotes with a fixed fictional rate table.",
-  capabilities: ["Indicative quotes", "Quote expiry"],
-  excluded: ["Executing trades", "Forward contracts", "Settlement instructions"],
+  key: "ebury_mock", vendor: "Ebury", category: "fx", mode: "mock", partnerStatus: "candidate",
+  description: "Simulated institutional FX (preferred integration candidate). Indicative quotes from a fixed fictional rate table; clients would contract with and trade through the FX provider directly.",
+  capabilities: ["Indicative quotes", "Quote expiry", "Currency-protection options shown for discussion"],
+  excluded: ["Executing trades", "Booking forward contracts", "CloseLayer acting as FX counterparty", "Settlement instructions"],
+  alternatives: [{ vendor: "Moneycorp", note: "Secondary institutional payments/FX provider to maintain competitive pricing and reduce dependency." }],
+  diligence: ["Embedded-FX commercial terms", "Forward / rate-lock eligibility and collateral", "Sandbox access", "Fee disclosure and any revenue share (legal review)"],
   async getIndicativeQuote({ sellCurrency, buyCurrency, buyAmountMinor }) {
     exponentOf(sellCurrency); exponentOf(buyCurrency);
     const sell = EUR_MID[sellCurrency]; const buy = EUR_MID[buyCurrency];

@@ -91,14 +91,14 @@ export async function seed(client, { storage }) {
   }
   const plans = { buyer: "enterprise", seller: "professional", buyerBroker: "professional", sellerBroker: "professional",
     buyerCounsel: "professional", sellerCounsel: "professional", escrow: "enterprise", outsider: "starter" };
-  const prices = { starter: EUR(4800), professional: EUR(18000), enterprise: EUR(60000) };
+  // Software licence pricing (USD): independent brokerage monthly; enterprise licences annual.
+  const pricing = { starter: [59_900, "month", 5], professional: [6_000_000, "year", 50], enterprise: [15_000_000, "year", 250] };
   for (const [k, o] of Object.entries(ORGS)) {
     const plan = plans[k];
     await client.query(
       `insert into public.subscriptions (organization_id, plan, status, seats, billing_interval, amount_minor, currency, provider, provider_customer_ref, current_period_end)
-       values ($1,$2,$3,$4,'year',$5,'EUR','stripe_mock',$6, now() + interval '210 days')`,
-      [o.id, plan, plan === "starter" ? "trialing" : "active", plan === "enterprise" ? 25 : plan === "professional" ? 10 : 3,
-        prices[plan], `cus_sim_${o.slug.replace(/-/g, "_")}`]);
+       values ($1,$2,$3,$4,$5,$6,'USD','stripe_mock',$7, now() + case when $5 = 'month' then interval '21 days' else interval '210 days' end)`,
+      [o.id, plan, plan === "starter" ? "trialing" : "active", pricing[plan][2], pricing[plan][1], pricing[plan][0], `cus_sim_${o.slug.replace(/-/g, "_")}`]);
   }
 
   // ---- assets -----------------------------------------------------------
@@ -167,6 +167,9 @@ export async function seed(client, { storage }) {
     { amount: EUR(26_000_000), currency: "EUR", expires: "2027-03-31T00:00:00Z" });
   await addVerification("sanctions", "buyer", "sanctions_screening", "sumsub_mock", "verified",
     "All transaction parties screened against consolidated lists: no matches (simulated).");
+  await addVerification("payment_details", "buyer", "payment_details", "paykeeper_mock", "verified",
+    "Escrow provider confirmed its receiving-account details to the buyer by authenticated call-back (simulated). CloseLayer never displays or relays bank details.",
+    { expires: "2027-03-31T00:00:00Z" });
   await addVerification("title_search", "seller", "title_search", "registry_search_mock", "in_review",
     "Registry search requested; one registered mortgage disclosed pending discharge (simulated).");
   await addVerification("kyb_escrow", "escrow", "kyb", "sumsub_mock", "pending", "Annual partner re-verification scheduled (simulated).");
@@ -231,6 +234,7 @@ export async function seed(client, { storage }) {
     ["seller.kyb", "Seller KYB / UBO verification", "verification", "seller_counsel", { verification: verif.kyb_seller, vkind: "kyb", vsubject: "seller" }],
     ["buyer.proof_of_funds", "Proof of funds confirmed by partner institution", "verification", "buyer_broker", { verification: verif.pof_buyer, vkind: "proof_of_funds", vsubject: "buyer" }],
     ["parties.sanctions", "Sanctions & PEP screening — all parties", "verification", "buyer_counsel", { verification: verif.sanctions, vkind: "sanctions_screening", vsubject: "buyer" }],
+    ["funding.payment_details", "Escrow payment details independently verified", "verification", "buyer_counsel", { verification: verif.payment_details, vkind: "payment_details", vsubject: "buyer" }],
     ["funding.deposit", "10% deposit confirmed by escrow partner", "funding", "escrow_agent", { funding: "deposit" }],
     ["inspection.sea_trial", "Sea trial completed and accepted", "inspection", "buyer_broker", { evidence: docs.sea_trial }],
     ["inspection.condition_survey", "Out-of-water condition survey accepted", "inspection", "buyer", { evidence: null }],
@@ -247,6 +251,7 @@ export async function seed(client, { storage }) {
     "seller.kyb": "Know-your-business review of the selling entity, directors and beneficial owners.",
     "buyer.proof_of_funds": "Partner institution confirms that the buyer holds funds sufficient for the purchase price.",
     "parties.sanctions": "Screening of every transaction party against consolidated sanctions and PEP lists.",
+    "funding.payment_details": "Buyer confirmed the escrow provider's receiving details directly with the escrow provider through an authenticated channel. Bank details never pass through CloseLayer, so they cannot be altered in transit.",
     "funding.deposit": "Escrow partner confirms receipt of the 10% deposit into its own client account.",
     "inspection.sea_trial": "Sea trial undertaken per the agreement; buyer's acceptance recorded with the trial report.",
     "inspection.condition_survey": "Out-of-water survey by an independent surveyor; report accepted by the buyer.",
@@ -308,18 +313,19 @@ export async function seed(client, { storage }) {
   await satisfy("seller.kyb", "sellerCounsel");
   await satisfy("buyer.proof_of_funds", "buyerBroker");
   await satisfy("parties.sanctions", "buyerCounsel");
+  await satisfy("funding.payment_details", "buyerCounsel");
   await satisfy("funding.deposit", "escrow");
   await satisfy("inspection.sea_trial", "buyerBroker", docs.sea_trial);
   await satisfy("class.in_class", "sellerBroker", docs.class_certificate);
 
   // ---- simulated institutional FX quote for the balance -----------------
   await asUser(client, null);
-  // 1 EUR = 1.4482 SGD (fictional indicative rate); SGD amount = EUR amount × rate
+  // The buyer holds US dollars. 1 EUR = 1.1000 USD (fictional indicative rate); USD amount = EUR amount × rate
   await client.query(
     `insert into public.fx_quotes (transaction_id, requested_by, provider, sell_currency, buy_currency, sell_amount_minor, buy_amount_minor,
        rate, margin_bps, status, valid_until, provider_reference)
-     values ($1,$2,'ebury_mock','SGD','EUR',$3,$4,1.4482000000,18,'indicative', now() + interval '24 hours','EBY-SIM-Q-AUR1-0001')`,
-    [IDS.tx, USERS.buyer.id, 3_258_450_000, EUR(22_500_000)]);
+     values ($1,$2,'ebury_mock','USD','EUR',$3,$4,1.1000000000,18,'indicative', now() + interval '24 hours','EBY-SIM-Q-AUR1-0001')`,
+    [IDS.tx, USERS.buyer.id, 2_475_000_000, EUR(22_500_000)]);
 
   // ---- additional fictional transactions (multi-asset) ------------------
   await asUser(client, USERS.outsider.id);

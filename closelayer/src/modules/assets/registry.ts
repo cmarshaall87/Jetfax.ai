@@ -2,6 +2,8 @@ import type { AssetClass } from "@/core/types";
 import { aircraftModule } from "./aircraft";
 import { commercialEquipmentModule } from "./commercial-equipment";
 import { fineArtModule } from "./fine-art";
+import { jewelryModule } from "./jewelry";
+import { preciousMetalsModule } from "./precious-metals";
 import { realEstateModule } from "./real-estate";
 import type { AssetClassModule, TransactionTemplate } from "./types";
 import { vehicleModule } from "./vehicle";
@@ -14,6 +16,8 @@ export const ASSET_MODULES: Record<AssetClass, AssetClassModule> = {
   fine_art: fineArtModule,
   vehicle: vehicleModule,
   commercial_equipment: commercialEquipmentModule,
+  precious_metals: preciousMetalsModule,
+  jewelry: jewelryModule,
 };
 
 export function getAssetModule(key: string): AssetClassModule {

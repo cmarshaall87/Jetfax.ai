@@ -10,10 +10,10 @@ const SUMMARY: Record<string, string> = {
 };
 
 export const mockSumsub: IdentityProvider = {
-  key: "sumsub_mock", vendor: "Sumsub", category: "identity", mode: "mock",
-  description: "Simulated identity, KYB, screening and registry-search results.",
+  key: "sumsub_mock", vendor: "Sumsub", category: "identity", mode: "mock", partnerStatus: "candidate",
+  description: "Simulated identity, KYB, screening and registry-search results. Onboarding is coordinated, but each institution applies its own KYC requirements.",
   capabilities: ["KYC / KYB", "Sanctions & PEP screening", "Proof-of-funds attestation (partner)", "Registry search (partner)"],
-  excluded: ["Processing real identity documents", "Storing biometric data"],
+  excluded: ["Processing real identity documents", "Storing biometric data", "Replacing an institution's own KYC decision"],
   async requestVerification({ subjectRef, kind }) {
     const expires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 180).toISOString();
     return {

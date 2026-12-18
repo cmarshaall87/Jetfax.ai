@@ -34,8 +34,9 @@ export async function changePlan(userId: string, orgId: string, plan: string) {
        values ($1,$2,$3,$4,$5) on conflict do nothing returning id`, [event.provider, event.eventId, event.type, orgId, JSON.stringify(event.data)]);
     if (!ins.rows[0]) return;
     await db.query(
-      `update public.subscriptions set plan = $1, status = 'active', seats = $2, amount_minor = $3, current_period_end = $4 where organization_id = $5`,
-      [p, event.data.seats, event.data.amountMinor, event.data.currentPeriodEnd, orgId]);
+      `update public.subscriptions set plan = $1, status = 'active', seats = $2, amount_minor = $3, current_period_end = $4,
+         billing_interval = $6, currency = $7 where organization_id = $5`,
+      [p, event.data.seats, event.data.amountMinor, event.data.currentPeriodEnd, orgId, event.data.interval, event.data.currency]);
     await db.query("select public._audit_internal(null, $1, 'partner', 'billing.plan_changed', 'subscription', null, $2, null)",
       [orgId, JSON.stringify({ plan: p, simulated: true })]);
   });

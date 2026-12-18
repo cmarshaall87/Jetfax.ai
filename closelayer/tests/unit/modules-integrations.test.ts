@@ -8,7 +8,7 @@ import { assertSafeObjectPath, sniffFile } from "@/server/storage";
 
 describe("asset-class modules", () => {
   it("cover all configured asset classes with templates", () => {
-    expect(Object.keys(ASSET_MODULES).sort()).toEqual(["aircraft", "commercial_equipment", "fine_art", "real_estate", "vehicle", "yacht"]);
+    expect(Object.keys(ASSET_MODULES).sort()).toEqual(["aircraft", "commercial_equipment", "fine_art", "jewelry", "precious_metals", "real_estate", "vehicle", "yacht"]);
     for (const m of Object.values(ASSET_MODULES)) {
       expect(m.templates.length).toBeGreaterThan(0);
       for (const t of m.templates) {
@@ -16,6 +16,7 @@ describe("asset-class modules", () => {
         expect(new Set(codes).size).toBe(codes.length);
         expect(codes).toContain("buyer.kyb");
         expect(codes).toContain("funding.balance");
+        expect(codes).toContain("funding.payment_details");
         for (const c of t.conditions) expect(c.code).toMatch(/^[a-z0-9_.]{2,64}$/);
       }
     }

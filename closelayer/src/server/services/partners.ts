@@ -29,10 +29,14 @@ export async function requestConditionVerification(userId: string, transactionId
     if (!subj.rows[0]) fail("VALIDATION", `Add the ${c.verificationSubjectRole} to the transaction first.`);
     return { tx, c, subjectOrgId: subj.rows[0].organization_id as string, subjectName: subj.rows[0].name as string };
   });
-  const event = await getIntegrations().identity.requestVerification({
-    subjectRef: `${ctx.tx.reference}:${ctx.c.verificationSubjectRole}`, subjectName: ctx.subjectName,
-    kind: ctx.c.verificationKind as "kyb",
-  });
+  const partners = getIntegrations();
+  // Payment-details verification comes from the escrow provider itself; identity checks from the identity partner.
+  const event = ctx.c.verificationKind === "payment_details"
+    ? await partners.escrow.verifyPaymentDetailsChannel({ transactionRef: ctx.tx.reference, subjectName: ctx.subjectName })
+    : await partners.identity.requestVerification({
+      subjectRef: `${ctx.tx.reference}:${ctx.c.verificationSubjectRole}`, subjectName: ctx.subjectName,
+      kind: ctx.c.verificationKind as Exclude<NonNullable<typeof ctx.c.verificationKind>, "payment_details">,
+    });
   return ingestVerificationEvent(event, { transactionId, conditionId, subjectOrgId: ctx.subjectOrgId, kind: ctx.c.verificationKind! });
 }
 

@@ -52,7 +52,8 @@ create table public.assets (
   id               uuid primary key default gen_random_uuid(),
   owner_org_id     uuid not null references public.organizations(id) on delete restrict,
   asset_class      text not null check (asset_class in (
-                     'yacht','aircraft','real_estate','fine_art','vehicle','commercial_equipment')),
+                     'yacht','aircraft','real_estate','fine_art','vehicle','commercial_equipment',
+                     'precious_metals','jewelry')),
   name             text not null check (char_length(name) between 2 and 160),
   jurisdiction     text not null default '' check (char_length(jurisdiction) <= 80),
   identifiers      jsonb not null default '{}'::jsonb check (jsonb_typeof(identifiers) = 'object'),
@@ -155,7 +156,7 @@ create table public.verification_records (
   transaction_id      uuid not null references public.transactions(id) on delete cascade,
   subject_org_id      uuid not null references public.organizations(id) on delete restrict,
   kind                text not null check (kind in (
-                        'kyc','kyb','proof_of_funds','sanctions_screening','wallet_screening','title_search')),
+                        'kyc','kyb','proof_of_funds','sanctions_screening','payment_details','title_search')),
   provider            text not null,
   status              text not null check (status in ('pending','in_review','verified','rejected','expired')),
   provider_reference  text not null,
@@ -246,7 +247,7 @@ create table public.closing_conditions (
   linked_funding_kind     text check (linked_funding_kind in ('deposit','balance','disbursement')),
   -- which partner verification can satisfy this condition (template metadata)
   verification_kind       text check (verification_kind in (
-                            'kyc','kyb','proof_of_funds','sanctions_screening','wallet_screening','title_search')),
+                            'kyc','kyb','proof_of_funds','sanctions_screening','payment_details','title_search')),
   verification_subject_role text check (verification_subject_role in ('buyer','seller')),
   waiver_reason           text,
   resolved_by             uuid references public.users(id) on delete set null,

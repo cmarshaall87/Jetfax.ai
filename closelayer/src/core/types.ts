@@ -12,7 +12,7 @@ export const TX_STATUSES = [
 ] as const;
 export type TxStatus = (typeof TX_STATUSES)[number];
 
-export const ASSET_CLASSES = ["yacht", "aircraft", "real_estate", "fine_art", "vehicle", "commercial_equipment"] as const;
+export const ASSET_CLASSES = ["yacht", "aircraft", "real_estate", "fine_art", "vehicle", "commercial_equipment", "precious_metals", "jewelry"] as const;
 export type AssetClass = (typeof ASSET_CLASSES)[number];
 
 export type ConditionStatus = "open" | "satisfied" | "waived" | "failed";
@@ -41,7 +41,7 @@ export interface ClosingCondition {
 
 export interface VerificationRecord {
   id: string; transactionId: string; subjectOrgId: string; subjectOrgName: string;
-  kind: "kyc" | "kyb" | "proof_of_funds" | "sanctions_screening" | "wallet_screening" | "title_search";
+  kind: "kyc" | "kyb" | "proof_of_funds" | "sanctions_screening" | "payment_details" | "title_search";
   provider: string; status: "pending" | "in_review" | "verified" | "rejected" | "expired";
   providerReference: string; summary: string; amountMinor: number | null; currency: string | null;
   verifiedAt: string | null; expiresAt: string | null; createdAt: string;

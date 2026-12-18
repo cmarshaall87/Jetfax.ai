@@ -1,5 +1,6 @@
-import { ArrowRightLeft, Fingerprint, Landmark } from "lucide-react";
+import { ArrowRightLeft, Calculator, Fingerprint, Landmark, ShieldHalf } from "lucide-react";
 import { ActionForm, SubmitButton } from "@/components/app/action-form";
+import { FxExposureCalculator } from "@/components/app/fx-exposure-calculator";
 import { Money } from "@/components/app/money";
 import { SimBadge, StatusPill } from "@/components/app/status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +8,8 @@ import { Select } from "@/components/ui/input";
 import { Alert, EmptyState } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { canAcceptFx, canRequestFx, canRequestPartnerStatus } from "@/core/authz/policy";
-import { SUPPORTED_CURRENCIES } from "@/core/money";
+import { exponentOf, SUPPORTED_CURRENCIES } from "@/core/money";
+import { getIntegrations } from "@/integrations/registry";
 import { formatDate, formatDateTime, humanize } from "@/lib/utils";
 import { acceptFxAction, requestFundingAction, requestFxAction } from "../../../actions";
 import { loadRoom } from "../room";
@@ -19,12 +21,14 @@ export default async function Funding({ params }: { params: Promise<{ id: string
   const active = ["active", "ready_to_close", "authorized"].includes(tx.status);
   const canPoll = canRequestPartnerStatus(actor).allowed && active;
   const dueAtClosing = r.settlement?.buyer.dueAtClosing ?? tx.priceMinor - tx.depositMinor;
+  const protection = getIntegrations().protection;
+  const protectionQuote = await protection.getIndicativeOptions({ transactionRef: tx.reference, assetClass: tx.assetClass, amountMinor: tx.priceMinor, currency: tx.currency });
 
   return (
     <div className="space-y-6">
       <Alert variant="warning" title="Simulation only">
-        Partner results below are produced by mock adapters (Sumsub, PayKeeper, Ebury). No identity data is processed, no funds exist, and no FX trade is executed.
-        In production, regulated partners hold client money and report status to CloseLayer; CloseLayer never instructs or moves funds.
+        Partner results below are produced by mock adapters for candidate partners (Sumsub, PayKeeper, Ebury, Marsh). No identity data is processed, no funds exist, no FX trade is executed and no insurance is bound.
+        In production, independent contracted institutions hold client money, execute FX and authorize disbursements; CloseLayer coordinates and records their confirmations and never instructs or moves funds.
       </Alert>
 
       <Card>
@@ -94,7 +98,7 @@ export default async function Funding({ params }: { params: Promise<{ id: string
               <ActionForm action={requestFxAction} className="flex items-end gap-2" compact>
                 <input type="hidden" name="transactionId" value={tx.id} />
                 <div className="flex-1"><label htmlFor="sellCurrency" className="text-xs text-muted-foreground">Funding currency</label>
-                  <Select id="sellCurrency" name="sellCurrency" defaultValue={tx.currency === "SGD" ? "USD" : "SGD"}>
+                  <Select id="sellCurrency" name="sellCurrency" defaultValue={tx.currency === "USD" ? "EUR" : "USD"}>
                     {SUPPORTED_CURRENCIES.filter((c) => c !== tx.currency).map((c) => <option key={c} value={c}>{c}</option>)}
                   </Select></div>
                 <SubmitButton size="default" variant="outline">Request quote</SubmitButton>
@@ -124,8 +128,50 @@ export default async function Funding({ params }: { params: Promise<{ id: string
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Calculator className="size-4 text-gold-500" /> Currency exposure on the balance</CardTitle>
+          <CardDescription>What the balance would cost an unhedged buyer if the exchange rate moves before closing. Adjust the rates to test scenarios.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FxExposureCalculator defaults={{
+            price: minorToPlain(tx.priceMinor, tx.currency), priceCurrency: tx.currency, fundingCurrency: tx.currency === "USD" ? "EUR" : "USD",
+            depositPct: tx.priceMinor > 0 ? ((tx.depositMinor * 100) / tx.priceMinor).toFixed(2).replace(/\.?0+$/, "") : "0",
+            initialRate: tx.currency === "USD" ? "0.92" : "1.10", closingRate: tx.currency === "USD" ? "0.96" : "1.15",
+          }} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><ShieldHalf className="size-4 text-gold-500" /> Transaction protection options <SimBadge /></CardTitle>
+          <CardDescription>Access to independently underwritten protection through {protection.vendor} (candidate broker, mock adapter). CloseLayer does not underwrite, sell or bind insurance.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Alert variant="warning" title="Not insured unless confirmed in writing">{protectionQuote.disclaimer}</Alert>
+          <ul className="grid gap-3 md:grid-cols-3">
+            {protectionQuote.options.map((o) => (
+              <li key={o.key} className="rounded-md border bg-ivory-50 p-3 text-sm" data-protection={o.key}>
+                <div className="flex items-start justify-between gap-2"><p className="font-medium text-navy-900">{o.label}</p><StatusPill status="pending" label="Indicative · not bound" /></div>
+                <p className="mt-1 text-muted-foreground">{o.covers}</p>
+                <p className="mt-2 text-xs"><span className="text-muted-foreground">Would protect: </span><strong className="text-navy-800">{humanize(o.insured)}</strong></p>
+                {o.indicativeLimitMinor !== null && <p className="text-xs text-muted-foreground">Indicative limit sought: <Money minor={o.indicativeLimitMinor} currency={o.currency} /></p>}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">If the parties elect cover, file the insurer&apos;s written confirmation against the optional condition &ldquo;Transaction protection confirmed in writing&rdquo;: {protectionQuote.options[0]?.requiresWrittenConfirmation.join(", ").toLowerCase()}.</p>
+        </CardContent>
+      </Card>
     </div>
   );
+}
+
+function minorToPlain(minor: number, currency: string): string {
+  const exp = exponentOf(currency);
+  if (exp === 0) return String(minor);
+  const s = String(minor).padStart(exp + 1, "0");
+  return `${s.slice(0, -exp)}.${s.slice(-exp)}`;
 }
 
 function FundingTile({ label, amount, confirmed }: { label: string; amount: React.ReactNode; confirmed: boolean }) {

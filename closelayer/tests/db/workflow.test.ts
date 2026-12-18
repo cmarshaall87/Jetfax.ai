@@ -7,7 +7,7 @@ import { uploadDocument } from "@/server/services/documents";
 import { ingestEscrowEvent } from "@/server/services/partner-ingestion";
 import { requestConditionVerification, requestFundingStatus, submitAuthorizationsToPartner } from "@/server/services/partners";
 import { addLineItem } from "@/server/services/settlement";
-import { createTransaction, transitionTransaction } from "@/server/services/transactions";
+import { addParticipant, createTransaction, transitionTransaction } from "@/server/services/transactions";
 import { condition, key, pdf, resetTestDatabase, room, TX, txRow, U } from "./helpers";
 
 beforeAll(() => resetTestDatabase(), 120_000);
@@ -57,7 +57,8 @@ describe("duplicate events", () => {
     const k = key();
     const a = await uploadDocument(U.buyer, { transactionId: TX.aur, category: "other", title: "Dup probe", idempotencyKey: k }, pdf("dup"));
     const b = await uploadDocument(U.buyer, { transactionId: TX.aur, category: "other", title: "Dup probe", idempotencyKey: k }, pdf("dup"));
-    expect(b.versionId).toBe(a.versionId);
+    expect(a.duplicate).toBe(false);
+    expect(b).toEqual({ documentId: a.documentId, duplicate: true });
   });
   it("a replayed partner event is ignored", async () => {
     const ev = { provider: "paykeeper-mock", eventId: "evt_replay_test", type: "funding.status", occurredAt: new Date().toISOString(), simulated: true as const,
@@ -72,6 +73,25 @@ describe("duplicate events", () => {
   });
   it("repeating a satisfied condition is a no-op", async () => {
     expect(await satisfy(U.buyerCounsel, "buyer.kyb")).toEqual({ changed: false });
+  });
+});
+
+describe("payment-details verification", () => {
+  it("comes from the escrow provider, carries no bank details and unlocks the condition", async () => {
+    const input = { organizationId: "a0000000-0000-4000-8000-000000000001", assetId: "c0000000-0000-4000-8000-000000000003", templateKey: "real_estate.residential_purchase",
+      title: "Payment details probe", currency: "EUR", price: "2000000", partyRole: "buyer" as const, idempotencyKey: key() };
+    const { id } = await createTransaction(U.buyer, input);
+    const r = await room(U.buyer, id);
+    const c = r.conditions.find((x) => x.code === "funding.payment_details")!;
+    expect(c.required).toBe(true);
+    // Principals cannot request partner verifications; the buyer invites its counsel, who does.
+    await expect(requestConditionVerification(U.buyer, id, c.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await addParticipant(U.buyer, id, "tan-whitfield", "buyer_counsel");
+    const out = await requestConditionVerification(U.buyerCounsel, id, c.id);
+    expect(out.outcome).toBe("recorded");
+    const v = await adminQuery(async (db) => (await db.query("select provider, kind, status, summary from public.verification_records where transaction_id = $1", [id])).rows);
+    expect(v).toEqual([expect.objectContaining({ provider: "paykeeper_mock", kind: "payment_details", status: "verified" })]);
+    expect(v[0].summary).not.toMatch(/iban|swift|account number/i);
   });
 });
 
@@ -154,15 +174,14 @@ describe("full lifecycle with stale-approval protection", () => {
       data: { kind: "disbursement", status: "confirmed", amountMinor: 1, currency: "EUR", providerReference: "x", approvalEpoch: t.approval_epoch - 1 } }, TX.aur);
     expect(stale).toMatchObject({ outcome: "recorded", settlementConfirmed: false, staleForEpoch: true });
 
-    // Locked: conditions and terms cannot change after authorization.
-    await expect(addCondition(U.buyerCounsel, { transactionId: TX.aur, title: "Late condition", description: "", category: "legal", responsiblePartyRole: "buyer_counsel", required: true }))
-      .rejects.toBeTruthy();
-
     // Partner independently confirms disbursement.
     const outcome = await submitAuthorizationsToPartner(U.escrow, TX.aur);
     expect(outcome).toMatchObject({ outcome: "recorded", settlementConfirmed: true });
     t = await txRow();
     expect(t.status).toBe("settlement_confirmed");
+    // Locked: once the partner has confirmed settlement, conditions and terms cannot change.
+    await expect(addCondition(U.buyerCounsel, { transactionId: TX.aur, title: "Late condition", description: "", category: "legal", responsible: "buyer_counsel", required: true }))
+      .rejects.toMatchObject({ code: "LOCKED" });
     await transitionTransaction(U.sellerCounsel, TX.aur, "closed", t.version);
     expect((await txRow()).status).toBe("closed");
     expect((await verifyAuditChain(U.buyerCounsel)).ok).toBe(true);

@@ -20,6 +20,7 @@ export default async function Settlement({ params }: { params: Promise<{ id: str
   const { transaction: tx, actor, readiness: r } = room;
   const s = r.settlement;
   const items = room.schedule?.items ?? [];
+  const commissions = items.filter((i) => i.category === "commission");
   const editable = canEditSettlement(actor).allowed && !isLocked(tx.status) && tx.status !== "draft";
 
   return (
@@ -28,6 +29,13 @@ export default async function Settlement({ params }: { params: Promise<{ id: str
         Closing conditions, legal authorizations / release consents, and the escrow partner&apos;s settlement confirmation are three separate records.
         CloseLayer cannot release funds: it presents the parties&apos; authorizations to the regulated escrow partner, which decides and executes under its own controls (simulated here).
       </Alert>
+
+      {commissions.length > 0 && (
+        <Alert title="Broker commissions documented before closing">
+          {commissions.length} commission line item{commissions.length === 1 ? "" : "s"} ({commissions.map((c) => c.payeeLabel).join(", ")}) {commissions.length === 1 ? "is" : "are"} part of the agreed settlement schedule that every party approves.
+          Brokers are paid by the escrow provider under the contractual settlement terms, rather than relying on the seller to pay after closing.
+        </Alert>
+      )}
 
       {s && s.issues.length > 0 && <Alert variant="danger" title="Schedule does not balance">{s.issues.join(" ")}</Alert>}
 

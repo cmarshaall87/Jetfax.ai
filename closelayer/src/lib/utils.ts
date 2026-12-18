@@ -15,8 +15,10 @@ export function formatDateTime(iso: string | null | undefined) {
   return new Date(iso).toLocaleString("en-GB", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " UTC";
 }
 
+const ACRONYMS: Record<string, string> = { Kyb: "KYB", Kyc: "KYC", Pep: "PEP", Fx: "FX", Ubo: "UBO", Vin: "VIN", Imo: "IMO" };
+
 export function humanize(s: string) {
-  return s.replace(/[_.]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return s.replace(/[_.]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\b[A-Z][a-z]{1,2}\b/g, (w) => ACRONYMS[w] ?? w);
 }
 
 export function formatBytes(n: number) {
