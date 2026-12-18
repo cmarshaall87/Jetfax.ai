@@ -5,7 +5,7 @@ import { adminQuery, withUser } from "../db/pool";
 import { fail } from "./result";
 
 export interface Subscription {
-  plan: "starter" | "professional" | "enterprise"; status: string; seats: number; amountMinor: number; currency: string;
+  plan: "starter" | "enterprise"; status: string; seats: number; amountMinor: number; currency: string;
   billingInterval: string; currentPeriodEnd: string; providerCustomerRef: string;
 }
 
@@ -19,7 +19,7 @@ export async function getSubscription(userId: string, orgId: string): Promise<Su
 
 /** SIMULATED plan change through the Stripe mock adapter (software licence fees only). */
 export async function changePlan(userId: string, orgId: string, plan: string) {
-  const p = z.enum(["starter", "professional", "enterprise"]).parse(plan);
+  const p = z.enum(["starter", "enterprise"]).parse(plan);
   const customerRef = await withUser(userId, async (db) => {
     const admin = await db.query("select public.is_org_admin($1) as ok", [orgId]);
     if (!admin.rows[0]?.ok) fail("FORBIDDEN", "Only organization owners and admins can change the plan.");

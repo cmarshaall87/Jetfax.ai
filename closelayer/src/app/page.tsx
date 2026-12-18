@@ -44,9 +44,8 @@ const SECURITY = [
 ];
 
 const PLANS = [
-  { name: "Independent", price: "$0 / month", body: "Pay per closing: $149 up to $250k, $299 up to $1m, $499 up to $5m." },
-  { name: "Professional", price: "$99 / month", body: "Lower per-closing fees from $99, branding, multiple live deals, reporting." },
-  { name: "Enterprise", price: "Custom", body: "White-label, API and CRM integration across a brokerage house or marketplace." },
+  { name: "Pay at closing", price: "$0 upfront", body: "From $199 per closed deal, paid from the broker's commission at settlement. No subscription. Nothing if the deal does not close." },
+  { name: "Enterprise", price: "Volume pricing", body: "White-label, API and CRM integration across a brokerage house, dealer group or marketplace." },
 ];
 
 export default function Landing() {
@@ -64,11 +63,11 @@ export default function Landing() {
         </div>
         <div className="container grid gap-12 pb-24 pt-16 lg:grid-cols-[1.2fr_1fr] lg:items-end">
           <div>
-            <p className="eyebrow text-gold-400">The trust infrastructure for high-value transactions</p>
+            <p className="eyebrow text-gold-400">The independent closing standard</p>
             <h1 className="mt-4 font-serif text-5xl font-semibold leading-[1.05] text-ivory-50 md:text-6xl">
-              The smarter way to close.
+              Buy safer. Sell smarter. Close easier.
             </h1>
-            <p className="mt-3 font-serif text-2xl text-gold-300">More confidence. Less complexity.</p>
+            <p className="mt-3 font-serif text-2xl text-gold-300">Nothing upfront. Paid from the commission only when the deal closes.</p>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-ivory-200/80">
               One deal. One link. One closing. Brokers start a closing in minutes; buyers and sellers get a single secure link showing
               only what they need to do. Funds stay with an independent escrow provider from the first dollar to the last — from a
@@ -115,11 +114,11 @@ export default function Landing() {
         </section>
 
         <section>
-          <p className="eyebrow">Cost-efficient by design</p>
-          <h2 className="mt-2 font-serif text-3xl font-semibold text-navy-900">Priced for a $100,000 boat. Ready for a $100 million yacht.</h2>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">No subscription for independent brokers: pay only when you open a closing, scaled to the size of the deal. Because CloseLayer never holds funds, there is no float, no banking margin and no hidden spread in our fee.</p>
+          <p className="eyebrow">Nothing upfront</p>
+          <h2 className="mt-2 font-serif text-3xl font-semibold text-navy-900">You only pay when you get paid.</h2>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">No subscription and no card on file. When the deal closes, the escrow provider pays a fixed CloseLayer fee out of your commission — with your consent, shown on the closing statement everyone approves. If the deal falls through, you owe nothing. Because CloseLayer never holds funds, there is no float, no banking margin and no hidden spread.</p>
           <div className="mt-8"><ClosingCost /></div>
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
             {PLANS.map((p) => (
               <div key={p.name} className="rounded-lg border bg-card p-5"><p className="font-semibold text-navy-900">{p.name}</p><p className="mt-1 font-serif text-2xl text-navy-900">{p.price}</p><p className="mt-1 text-sm text-muted-foreground">{p.body}</p></div>
             ))}

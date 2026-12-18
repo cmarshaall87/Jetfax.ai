@@ -99,7 +99,7 @@ export interface BrokerageSystemConnector extends ProviderInfo {
 }
 
 export interface BillingPlan {
-  key: "starter" | "professional" | "enterprise";
+  key: "starter" | "enterprise";
   name: string;
   audience: string;
   priceMinor: number;
@@ -111,9 +111,9 @@ export interface BillingPlan {
 
 export interface BillingProvider extends ProviderInfo {
   plans(): BillingPlan[];
-  /** Proposed per-closing technology fees (software only; partner charges are disclosed and billed by partners). */
-  transactionFees(): { key: string; label: string; independentMinor: number; professionalMinor: number; currency: string }[];
-  changePlan(input: { customerRef: string; plan: "starter" | "professional" | "enterprise" }):
+  /** Proposed pay-at-closing software fees by deal size, in minor units of the deal currency (software only). */
+  transactionFees(): { key: string; label: string; feeMinor: number }[];
+  changePlan(input: { customerRef: string; plan: "starter" | "enterprise" }):
     Promise<PartnerEvent<{ customerRef: string; plan: string; status: "active"; amountMinor: number; currency: string; interval: "month" | "year"; seats: number; currentPeriodEnd: string }>>;
   listInvoices(customerRef: string, plan: string): Promise<{ id: string; number: string; amountMinor: number; currency: string; status: "paid" | "open"; periodStart: string; simulated: true }[]>;
 }

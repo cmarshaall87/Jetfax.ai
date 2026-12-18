@@ -1,5 +1,5 @@
 import type {
-  ApprovalRecord, AuditEvent, ClosingCondition, DocumentVersion, FundingConfirmation, FxQuote, Participant,
+  ApprovalRecord, AuditEvent, ClosingCondition, ClosingFee, DocumentVersion, FundingConfirmation, FxQuote, Participant,
   SettlementLineItem, Transaction, TxDocument, VerificationRecord,
 } from "@/core/types";
 
@@ -65,6 +65,11 @@ export const mapItem = (r: Row): SettlementLineItem => ({
   id: r.id, party: r.party, direction: r.direction, category: r.category, description: r.description, payeeLabel: r.payee_label,
   amountMinor: r.amount_minor, currency: r.currency.trim(), sortOrder: r.sort_order,
 });
+
+export const mapFee = (r: Row | undefined): ClosingFee | null => (r && r.fee_minor != null ? {
+  feeMinor: Number(r.fee_minor), itemId: r.fee_item_id ?? null, authorizedRole: r.fee_authorized_role,
+  authorizedOrgId: r.fee_authorized_org, authorizedOrgName: r.fee_org_name ?? "", authorizedAt: r.fee_authorized_at,
+} : null);
 
 export const mapAudit = (r: Row): AuditEvent => ({
   id: r.id, seq: r.seq, transactionId: r.transaction_id, organizationId: r.organization_id, actorName: r.actor_name ?? null,

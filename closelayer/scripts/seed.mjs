@@ -89,10 +89,10 @@ export async function seed(client, { storage }) {
     await client.query("insert into public.memberships (organization_id, user_id, role, title) values ($1,$2,$3,$4)",
       [ORGS[u.org].id, u.id, u.role, u.title]);
   }
-  const plans = { buyer: "enterprise", seller: "professional", buyerBroker: "professional", sellerBroker: "professional",
-    buyerCounsel: "professional", sellerCounsel: "professional", escrow: "enterprise", outsider: "starter" };
+  const plans = { buyer: "enterprise", seller: "starter", buyerBroker: "starter", sellerBroker: "starter",
+    buyerCounsel: "starter", sellerCounsel: "starter", escrow: "enterprise", outsider: "starter" };
   // Software pricing (USD, proposed): Independent $0/month (pay per closing), Professional $99/month, Enterprise custom.
-  const pricing = { starter: [0, "month", 2], professional: [9_900, "month", 10], enterprise: [0, "year", 250] };
+  const pricing = { starter: [0, "month", 5], enterprise: [0, "year", 250] };
   for (const [k, o] of Object.entries(ORGS)) {
     const plan = plans[k];
     await client.query(
@@ -300,6 +300,13 @@ export async function seed(client, { storage }) {
        values ($1,$2,$3,$4,$5,$6,$7,$8,'EUR',$9)`,
       [sched.rows[0].id, IDS.tx, party, direction, category, description, payee, EUR(major), (i + 1) * 10]);
   }
+
+  // ---- buyer's broker consents to the pay-at-closing fee from its commission
+  await asUser(client, USERS.buyerBroker.id);
+  await client.query(
+    `select public.authorize_closing_fee($1, (select id from public.settlement_line_items
+       where transaction_id = $1 and category = 'commission' and payee_label = 'Aster & Keel Yacht Brokerage'), $2)`,
+    [IDS.tx, ORGS.buyerBroker.id]);
 
   // ---- open the closing room and work through completed conditions -----
   await asUser(client, USERS.buyerBroker.id);

@@ -6,7 +6,7 @@ import { evaluateReadiness } from "@/core/engine/readiness";
 import { computeSettlement } from "@/core/engine/settlement";
 import { isTransitionAllowed, TRANSITIONS } from "@/core/engine/states";
 import { TX_STATUSES } from "@/core/types";
-import { allApprovals, approval, cond, demoSchedule, item, tx } from "./fixtures";
+import { allApprovals, approval, cond, demoFee, demoSchedule, item, tx } from "./fixtures";
 
 describe("state machine", () => {
   it("allows only the defined lifecycle edges", () => {
@@ -71,7 +71,7 @@ describe("closing conditions", () => {
 
 describe("settlement schedule", () => {
   it("balances the demo closing statement exactly", () => {
-    const s = computeSettlement(tx(), demoSchedule());
+    const s = computeSettlement(tx(), demoSchedule(), demoFee());
     expect(s.issues).toEqual([]);
     expect(s.buyer.dueAtClosing).toBe(2_256_670_000);
     expect(s.seller.netProceeds).toBe(1_906_500_000);
@@ -85,6 +85,30 @@ describe("settlement schedule", () => {
     expect(computeSettlement(tx({ priceMinor: 1 }), demoSchedule()).issues.join()).toMatch(/agreed price/);
     expect(computeSettlement(tx(), [...demoSchedule(), { ...item("buyer", "debit", "tax", 1), currency: "USD" }]).issues.join()).toMatch(/USD/);
   });
+  it("pays the closing fee from the consenting broker's commission without changing buyer cost or seller net", () => {
+    const without = computeSettlement(tx(), demoSchedule());
+    expect(without.issues.join()).toMatch(/not yet consented/);
+    const s = computeSettlement(tx(), demoSchedule(), demoFee());
+    expect(s.buyer.dueAtClosing).toBe(without.buyer.dueAtClosing);
+    expect(s.seller.netProceeds).toBe(without.seller.netProceeds);
+    const fee = s.disbursements.find((d) => d.category === "closing_fee")!;
+    expect(fee.amountMinor).toBe(199_900);
+    expect(s.disbursements.find((d) => d.itemId === "seller-commission-125000000")!.amountMinor).toBe(125_000_000 - 199_900);
+    expect(s.closingFee).toMatchObject({ feeMinor: 199_900, brokerNetMinor: 125_000_000 - 199_900 });
+    // total disbursed is unchanged: the fee is carved out of the commission, not added
+    const total = (x: typeof s) => x.disbursements.reduce((a, d) => a + d.amountMinor, 0);
+    expect(total(s)).toBe(total(without));
+  });
+  it("flags a removed source line, a wrong fee amount and a fee larger than the commission", () => {
+    expect(computeSettlement(tx(), demoSchedule(), demoFee({ itemId: null })).issues.join()).toMatch(/removed/);
+    expect(computeSettlement(tx(), demoSchedule(), demoFee({ feeMinor: 100 })).issues.join()).toMatch(/published fee/);
+    const small = demoSchedule().map((i) => (i.id === "seller-commission-125000000" ? { ...i, amountMinor: 1_000 } : i));
+    expect(computeSettlement(tx(), small, demoFee()).issues.join()).toMatch(/exceeds the commission/);
+  });
+  it("does not require a deducted fee in currencies that are invoiced instead", () => {
+    const sgd = demoSchedule().map((i) => ({ ...i, currency: "SGD" }));
+    expect(computeSettlement(tx({ currency: "SGD" }), sgd).issues).toEqual([]);
+  });
   it("flags seller deductions exceeding proceeds", () => {
     const items = [...demoSchedule(), item("seller", "debit", "lien_discharge", 3_000_000_000)];
     expect(computeSettlement(tx(), items).issues.join()).toMatch(/exceed/);
@@ -92,7 +116,7 @@ describe("settlement schedule", () => {
 });
 
 describe("readiness gates", () => {
-  const base = { transaction: tx(), approvals: [], verifications: [], funding: [], documents: [], schedule: { id: "s", transactionId: "t1", currency: "EUR", scheduledClosingAt: null, closingLocation: "", notes: "", items: demoSchedule() } };
+  const base = { transaction: tx(), approvals: [], verifications: [], funding: [], documents: [], schedule: { id: "s", transactionId: "t1", currency: "EUR", scheduledClosingAt: null, closingLocation: "", notes: "", items: demoSchedule(), fee: demoFee() } };
   it("cannot mark ready while required conditions are missing", () => {
     const r = evaluateReadiness({ ...base, conditions: [cond(), cond({ id: "c2", required: false })] });
     expect(r.gates.markReady.ok).toBe(false);

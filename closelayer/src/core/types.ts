@@ -84,7 +84,13 @@ export interface SettlementLineItem {
 
 export interface SettlementSchedule {
   id: string; transactionId: string; currency: string; scheduledClosingAt: string | null; closingLocation: string;
-  notes: string; items: SettlementLineItem[];
+  notes: string; items: SettlementLineItem[]; fee: ClosingFee | null;
+}
+
+/** Pay-at-closing CloseLayer software fee, consented to by one broker and paid from that broker's commission line. */
+export interface ClosingFee {
+  feeMinor: number; itemId: string | null; authorizedRole: "buyer_broker" | "seller_broker";
+  authorizedOrgId: string; authorizedOrgName: string; authorizedAt: string;
 }
 
 export interface AuditEvent {

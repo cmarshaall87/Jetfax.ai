@@ -64,15 +64,13 @@ export const mockBrokerageConnector: BrokerageSystemConnector = {
 };
 
 const PLANS: BillingPlan[] = [
-  { key: "starter", name: "Independent", audience: "Solo brokers — pay only when you close", priceMinor: 0, currency: "USD", interval: "month", seats: 2,
-    features: ["No subscription, no commitment", "Per-closing fee from $149 (deals up to $250k)", "Shared closing link for buyer and seller", "Escrow coordination and commission instructions"] },
-  { key: "professional", name: "Professional", audience: "Active brokers and small firms", priceMinor: 9_900, currency: "USD", interval: "month", seats: 10,
-    features: ["Lower per-closing fees (from $99)", "Brokerage branding", "Multiple simultaneous deals", "Reporting and priority support"] },
+  { key: "starter", name: "Pay at closing", audience: "Independent brokers and small firms", priceMinor: 0, currency: "USD", interval: "month", seats: 5,
+    features: ["Nothing upfront, no subscription", "Fixed fee from $199, paid from your commission at closing", "Nothing to pay if the deal does not close", "One closing link for buyer and seller"] },
   { key: "enterprise", name: "Enterprise", audience: "Brokerage houses, dealers, marketplaces", priceMinor: 0, currency: "USD", interval: "year", seats: 250,
-    features: ["Custom annual licence", "White-label closing rooms", "API and CRM integrations", "Brokerage-wide deployment"] },
+    features: ["Volume pricing, invoiced", "White-label closing rooms", "API and CRM integrations", "Brokerage-wide deployment"] },
 ];
 
-const FEES = FEE_TIERS.map((t) => ({ key: t.key, label: t.label, independentMinor: t.independentMinor, professionalMinor: t.professionalMinor, currency: "USD" }));
+const FEES = FEE_TIERS.map((t) => ({ key: t.key, label: t.label, feeMinor: t.feeMinor }));
 
 export const mockStripe: BillingProvider = {
   key: "stripe_mock", vendor: "Stripe", category: "billing", mode: "mock", partnerStatus: "candidate",

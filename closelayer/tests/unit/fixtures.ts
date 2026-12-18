@@ -1,4 +1,4 @@
-import type { ApprovalRecord, ClosingCondition, SettlementLineItem, Transaction } from "@/core/types";
+import type { ApprovalRecord, ClosingCondition, ClosingFee, SettlementLineItem, Transaction } from "@/core/types";
 
 export const tx = (o: Partial<Transaction> = {}): Transaction => ({
   id: "t1", reference: "CL-2026-TEST", title: "Test", assetId: "a1", assetClass: "yacht", templateKey: "yacht.brokered_sale",
@@ -33,3 +33,9 @@ export const demoSchedule = () => [
   item("seller", "credit", "purchase_price", 2_500_000_000), item("seller", "debit", "lien_discharge", 340_000_000),
   item("seller", "debit", "commission", 125_000_000), item("seller", "debit", "commission", 125_000_001 - 1), item("seller", "debit", "legal_fees", 3_500_000),
 ];
+
+/** Consent for the €25m demo: the top-tier fee paid from the first commission line. */
+export const demoFee = (over: Partial<ClosingFee> = {}): ClosingFee => ({
+  feeMinor: 199_900, itemId: "seller-commission-125000000", authorizedRole: "buyer_broker",
+  authorizedOrgId: "o-broker", authorizedOrgName: "Aster & Keel", authorizedAt: "2026-12-01T00:00:00Z", ...over,
+});

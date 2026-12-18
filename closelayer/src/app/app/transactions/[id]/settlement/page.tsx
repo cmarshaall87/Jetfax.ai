@@ -1,4 +1,4 @@
-import { BadgeCheck, Gavel, Landmark, Trash2 } from "lucide-react";
+import { BadgeCheck, Gavel, HandCoins, Landmark, Trash2 } from "lucide-react";
 import { ActionForm, SubmitButton } from "@/components/app/action-form";
 import { Money } from "@/components/app/money";
 import { SimBadge, StatusPill } from "@/components/app/status";
@@ -6,12 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { canEditSettlement, canRecordApproval, canSubmitAuthorizations, canTransition } from "@/core/authz/policy";
+import { canConsentToClosingFee, canEditSettlement, canEditSettlementItem, canRecordApproval, canSubmitAuthorizations, canTransition } from "@/core/authz/policy";
 import { APPROVAL_SLOTS } from "@/core/engine/approvals";
 import { isLocked } from "@/core/engine/states";
+import { feeDeductible, feeFor } from "@/core/pricing";
 import type { SettlementLineItem } from "@/core/types";
 import { cn, formatDateTime, humanize } from "@/lib/utils";
-import { addLineItemAction, approvalAction, removeLineItemAction, submitAuthorizationsAction, transitionAction } from "../../../actions";
+import { addLineItemAction, approvalAction, authorizeClosingFeeAction, removeLineItemAction, withdrawClosingFeeAction, submitAuthorizationsAction, transitionAction } from "../../../actions";
 import { loadRoom } from "../room";
 
 export default async function Settlement({ params }: { params: Promise<{ id: string }> }) {
@@ -21,7 +22,12 @@ export default async function Settlement({ params }: { params: Promise<{ id: str
   const s = r.settlement;
   const items = room.schedule?.items ?? [];
   const commissions = items.filter((i) => i.category === "commission");
-  const editable = canEditSettlement(actor).allowed && !isLocked(tx.status) && tx.status !== "draft";
+  const open = !isLocked(tx.status) && tx.status !== "draft";
+  const editable = canEditSettlement(actor).allowed && open;
+  const commissionEditable = canEditSettlementItem(actor, "commission").allowed && open;
+  const fee = room.schedule?.fee ?? null;
+  const expectedFee = feeDeductible(tx.currency) ? feeFor(tx.priceMinor).feeMinor : null;
+  const canConsent = canConsentToClosingFee(actor).allowed && !isLocked(tx.status);
 
   return (
     <div className="space-y-6">
@@ -36,6 +42,48 @@ export default async function Settlement({ params }: { params: Promise<{ id: str
           Brokers are paid by the escrow provider under the contractual settlement terms, rather than relying on the seller to pay after closing.
         </Alert>
       )}
+
+      <Card data-closing-fee-card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><HandCoins className="size-4 text-gold-500" /> CloseLayer fee — paid at closing <SimBadge /></CardTitle>
+          <CardDescription>
+            Nothing upfront and nothing if the deal does not close. A fixed software fee by deal size (never a percentage of commission), paid by the escrow provider out of the consenting broker&apos;s commission at settlement.
+            Buyer cost and seller net proceeds are unchanged. Proposed test price.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          {expectedFee === null ? (
+            <p className="text-muted-foreground">Deals in {tx.currency} are invoiced to the broker after closing instead of deducted.</p>
+          ) : fee && s?.closingFee ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-navy-900" data-fee-status="consented">
+                <strong><Money minor={fee.feeMinor} currency={tx.currency} /></strong> from “{s.closingFee.fromDescription}” — consented by {fee.authorizedOrgName || humanize(fee.authorizedRole)} on {formatDateTime(fee.authorizedAt)}.
+                Broker receives <Money minor={s.closingFee.brokerNetMinor} currency={tx.currency} />.
+              </p>
+              {canConsent && (
+                <ActionForm action={withdrawClosingFeeAction} compact>
+                  <input type="hidden" name="transactionId" value={tx.id} />
+                  <SubmitButton size="sm" variant="ghost">Withdraw consent</SubmitButton>
+                </ActionForm>
+              )}
+            </div>
+          ) : (
+            <p className="text-navy-900" data-fee-status="pending">Fee for this deal: <strong><Money minor={expectedFee} currency={tx.currency} /></strong>. {commissions.length ? "A broker needs to choose which commission it is paid from." : "Add the broker commission first."}</p>
+          )}
+          {expectedFee !== null && canConsent && commissions.length > 0 && (
+            <ActionForm action={authorizeClosingFeeAction} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <input type="hidden" name="transactionId" value={tx.id} />
+              <div className="flex-1 space-y-1">
+                <Label htmlFor="fee-item">Pay the fee from my commission</Label>
+                <Select id="fee-item" name="itemId" defaultValue={fee?.itemId ?? commissions[0]!.id}>
+                  {commissions.map((c) => <option key={c.id} value={c.id}>{c.description} · {c.payeeLabel}</option>)}
+                </Select>
+              </div>
+              <SubmitButton variant={fee ? "outline" : "gold"}>{fee ? "Change commission line" : "Consent: pay from this commission at closing"}</SubmitButton>
+            </ActionForm>
+          )}
+        </CardContent>
+      </Card>
 
       {s && s.issues.length > 0 && <Alert variant="danger" title="Schedule does not balance">{s.issues.join(" ")}</Alert>}
 
@@ -70,6 +118,22 @@ export default async function Settlement({ params }: { params: Promise<{ id: str
                 <TR className="bg-ivory-100/60"><TD /><TD className="font-semibold">Total uses</TD><TD /><TD className="text-right font-semibold"><Money minor={s.uses} currency={tx.currency} /></TD></TR>
               </TBody>
             </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {!editable && commissionEditable && (
+        <Card>
+          <CardHeader><CardTitle>Document a commission</CardTitle><CardDescription>Paid to you by the escrow provider at closing, on the statement every party approves. Any change invalidates existing approvals.</CardDescription></CardHeader>
+          <CardContent>
+            <ActionForm action={addLineItemAction} className="grid gap-3 md:grid-cols-6" resetOnSuccess>
+              <input type="hidden" name="transactionId" value={tx.id} />
+              <input type="hidden" name="party" value="seller" /><input type="hidden" name="direction" value="debit" /><input type="hidden" name="category" value="commission" />
+              <div className="space-y-1 md:col-span-2"><Label htmlFor="cm-desc">Description</Label><Input id="cm-desc" name="description" required minLength={2} placeholder="Brokerage commission (10%)" /></div>
+              <div className="space-y-1 md:col-span-2"><Label htmlFor="cm-payee">Paid to</Label><Input id="cm-payee" name="payeeLabel" required /></div>
+              <div className="space-y-1"><Label htmlFor="cm-amt">Amount ({tx.currency})</Label><Input id="cm-amt" name="amount" inputMode="decimal" required /></div>
+              <div className="flex items-end"><SubmitButton className="w-full">Add</SubmitButton></div>
+            </ActionForm>
           </CardContent>
         </Card>
       )}

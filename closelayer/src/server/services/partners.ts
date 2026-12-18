@@ -5,7 +5,7 @@ import { evaluateApprovals } from "@/core/engine/approvals";
 import { computeSettlement } from "@/core/engine/settlement";
 import { getIntegrations } from "@/integrations/registry";
 import { withUser } from "../db/pool";
-import { mapApproval, mapCondition, mapItem } from "../db/mappers";
+import { mapApproval, mapCondition, mapFee, mapItem } from "../db/mappers";
 import { loadTxActor } from "./context";
 import { ingestEscrowEvent, ingestVerificationEvent, type IngestOutcome } from "./partner-ingestion";
 import { fail } from "./result";
@@ -82,9 +82,15 @@ export async function submitAuthorizationsToPartner(userId: string, transactionI
     if (!bal.rowCount) fail("PARTNER_CONFIRMATION_MISSING", "The escrow partner has not confirmed balance funding.");
     const items = await db.query("select * from public.settlement_line_items where transaction_id = $1 order by id", [transactionId]);
     const mapped = items.rows.map(mapItem);
-    const summary = computeSettlement(tx, mapped);
+    const sched = await db.query("select * from public.settlement_schedules where transaction_id = $1", [transactionId]);
+    const fee = mapFee(sched.rows[0]);
+    const summary = computeSettlement(tx, mapped, fee);
     if (summary.issues.length) fail("INCONSISTENT", summary.issues.join(" "));
-    const digest = createHash("sha256").update(JSON.stringify(mapped.map((i) => [i.party, i.direction, i.category, i.amountMinor]))).digest("hex");
+    // The digest covers every disbursement instruction, including the closing fee carved out of a commission line.
+    const digest = createHash("sha256").update(JSON.stringify({
+      items: mapped.map((i) => [i.id, i.party, i.direction, i.category, i.amountMinor]),
+      closingFee: fee ? [fee.itemId, fee.feeMinor, fee.authorizedOrgId] : null,
+    })).digest("hex");
     return {
       tx, digest, total: summary.sources,
       approvals: slots.map((s) => ({ kind: s.current!.kind, partyRole: s.current!.partyRole, decidedBy: s.current!.decidedByName, at: s.current!.createdAt })),

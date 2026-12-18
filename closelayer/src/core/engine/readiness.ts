@@ -44,7 +44,7 @@ export function evaluateReadiness(s: ClosingSnapshot): Readiness {
   const staleApprovals = approvals.filter((a) => a.state === "stale").length;
   const confirmed = (k: FundingConfirmation["kind"]) => s.funding.some((f) => f.kind === k && f.status === "confirmed");
   const disbursementConfirmedForEpoch = s.funding.some((f) => f.kind === "disbursement" && f.status === "confirmed" && f.approvalEpoch === tx.approvalEpoch);
-  const settlement = s.schedule ? computeSettlement(tx, s.schedule.items) : null;
+  const settlement = s.schedule ? computeSettlement(tx, s.schedule.items, s.schedule.fee) : null;
 
   const markReady: Gate = { ok: true, reasons: [] };
   if (!isTransitionAllowed(tx.status, "ready_to_close")) { markReady.ok = false; markReady.reasons.push(`Not available from status "${tx.status}".`); }

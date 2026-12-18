@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, Building2, CreditCard, FileLock2, LayoutDashboard, Menu, PlugZap, Scale, X } from "lucide-react";
+import { Boxes, Building2, Calculator, CreditCard, FileLock2, LayoutDashboard, Menu, PlugZap, Scale, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -17,6 +17,7 @@ const ADMIN = [
   { href: "/app/organization", label: "Organization", icon: Building2 },
   { href: "/app/billing", label: "Billing", icon: CreditCard },
   { href: "/app/integrations", label: "Integrations", icon: PlugZap },
+  { href: "/app/economics", label: "Validation model", icon: Calculator },
 ];
 
 export function Sidebar({ userName, orgName, portal, signOut }: { userName: string; orgName: string; portal: string; signOut: () => Promise<void> }) {

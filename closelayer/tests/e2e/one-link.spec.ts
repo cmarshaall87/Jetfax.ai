@@ -44,6 +44,7 @@ test("one deal, one link: broker starts a closing, buyer joins and sees only the
   await expect(buyer.locator("[data-next-step]").first()).toBeVisible();
   await expect(buyer.getByText("Your money stays protected")).toBeVisible();
   await expect(buyer.getByText("$575,000.00").first()).toBeVisible();
+  await expect(buyer.locator("[data-principal-fee]")).toContainText("paid by the broker");
   await expect(buyer.getByRole("button", { name: /Mark ready|Authorize/ })).toHaveCount(0);
 
   // The link cannot be reused.

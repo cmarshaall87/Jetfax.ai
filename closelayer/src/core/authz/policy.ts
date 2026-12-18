@@ -75,6 +75,16 @@ export function canAcceptFx(actor: TxActor): Decision {
 export function canEditSettlement(actor: TxActor): Decision {
   return hasAny(actor, COUNSEL) ? allow : deny("Only counsel can edit the settlement schedule.");
 }
+/** Brokers may document their own commission lines; every other line belongs to counsel. */
+export function canEditSettlementItem(actor: TxActor, category: string): Decision {
+  if (hasAny(actor, COUNSEL)) return allow;
+  if (category === "commission" && hasAny(actor, BROKERS)) return allow;
+  return deny("Only counsel can edit this line; brokers can document commission lines.");
+}
+/** Only a broker on the deal can consent to the closing fee being paid from their commission. */
+export function canConsentToClosingFee(actor: TxActor): Decision {
+  return hasAny(actor, BROKERS) ? allow : deny("Only a broker on this transaction can consent to the closing fee.");
+}
 export function canManageParticipants(actor: TxActor): Decision {
   return hasAny(actor, [...BROKERS, ...COUNSEL]) || actor.isCreatorOrgActor ? allow : deny("Only brokers, counsel or the creating organization can add participants.");
 }

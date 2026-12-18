@@ -25,7 +25,7 @@ export default async function Billing() {
   const admin = m.role === "owner" || m.role === "admin";
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Enterprise SaaS billing" title="Billing" description={<>Software licence fees for {m.orgName}. <SimBadge /> Stripe is replaced by a mock adapter: no cards are collected and no charges are made.</>} />
+      <PageHeader eyebrow="Pay at closing" title="Billing" description={<>Software fees for {m.orgName}. Nothing upfront: the closing fee is paid from your commission at settlement, with your consent. <SimBadge /> Stripe is replaced by a mock adapter: no cards are collected and no charges are made.</>} />
       {sub && (
         <Card>
           <CardHeader><CardTitle>Current subscription</CardTitle></CardHeader>
@@ -37,10 +37,10 @@ export default async function Billing() {
           </CardContent>
         </Card>
       )}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2">
         {plans.map((p) => (
           <Card key={p.key} className={cn(sub?.plan === p.key && "border-gold-500 ring-1 ring-gold-400")}>
-            <CardHeader><p className="eyebrow">{p.audience}</p><CardTitle>{p.name}</CardTitle><CardDescription>{p.key === "enterprise" ? "Custom annual licence" : p.priceMinor === 0 ? "$0 per month — pay per closing" : <><Money minor={p.priceMinor} currency={p.currency} /> per {p.interval}</>} · {p.seats} seats</CardDescription></CardHeader>
+            <CardHeader><p className="eyebrow">{p.audience}</p><CardTitle>{p.name}</CardTitle><CardDescription>{p.key === "enterprise" ? "Volume pricing" : "$0 upfront — pay only when a deal closes"}</CardDescription></CardHeader>
             <CardContent>
               <ul className="space-y-1.5 text-sm">{p.features.map((f) => <li key={f} className="flex gap-2"><span className="mt-2 size-1 rounded-full bg-gold-500" aria-hidden />{f}</li>)}</ul>
               {admin && sub?.plan !== p.key && (
@@ -56,13 +56,13 @@ export default async function Billing() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Per-closing fees</CardTitle>
-          <CardDescription>Charged only when a closing is opened. Scaled to deal size so smaller boats stay affordable. Proposed test prices — not established market rates. Escrow, FX and insurance are quoted and billed separately by those independent providers.</CardDescription>
+          <CardTitle>Closing fee by deal size</CardTitle>
+          <CardDescription>A fixed software fee — never a percentage of your commission. With your recorded consent, the independent escrow provider pays it from your commission disbursement at settlement; it appears on the closing statement every party approves. If the deal does not close, nothing is payable. Same price points in USD, EUR, GBP and CHF. Proposed test prices — not established market rates. Escrow, FX and insurance are quoted and billed separately by those providers.</CardDescription>
         </CardHeader>
         <CardContent className="px-0">
           <Table>
-            <THead><TR><TH>Purchase price</TH><TH className="text-right">Independent</TH><TH className="text-right">Professional</TH></TR></THead>
-            <TBody>{billing.transactionFees().map((f) => <TR key={f.key}><TD>{f.label}</TD><TD className="text-right"><Money minor={f.independentMinor} currency={f.currency} /></TD><TD className="text-right"><Money minor={f.professionalMinor} currency={f.currency} /></TD></TR>)}</TBody>
+            <THead><TR><TH>Purchase price</TH><TH className="text-right">Fee at closing</TH></TR></THead>
+            <TBody>{billing.transactionFees().map((f) => <TR key={f.key}><TD>{f.label}</TD><TD className="text-right" data-fee-tier={f.key}><Money minor={f.feeMinor} currency="USD" /></TD></TR>)}</TBody>
           </Table>
         </CardContent>
       </Card>

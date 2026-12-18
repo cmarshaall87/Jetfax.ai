@@ -19,7 +19,7 @@ import { acceptInvitation, createInvitation, quickStartClosing, revokeInvitation
 import { addMember, changeMemberRole, removeMember } from "@/server/services/organizations";
 import { requestConditionVerification, requestFundingStatus, submitAuthorizationsToPartner } from "@/server/services/partners";
 import { run } from "@/server/services/result";
-import { addLineItem, removeLineItem } from "@/server/services/settlement";
+import { addLineItem, authorizeClosingFee, removeLineItem, withdrawClosingFee } from "@/server/services/settlement";
 import { addParticipant, createTransaction, transitionTransaction } from "@/server/services/transactions";
 import type { IngestOutcome } from "@/server/services/partner-ingestion";
 
@@ -159,6 +159,20 @@ export async function removeLineItemAction(_: FormState, fd: FormData) {
   return act("mutation", async (uid) => {
     await removeLineItem(uid, str(fd, "transactionId"), str(fd, "itemId"));
     return { message: "Line item removed. Prior approvals are now stale." };
+  }, [txPath(fd)]);
+}
+
+export async function authorizeClosingFeeAction(_: FormState, fd: FormData) {
+  return act("mutation", async (uid) => {
+    await authorizeClosingFee(uid, { transactionId: str(fd, "transactionId"), itemId: str(fd, "itemId") });
+    return { message: "Consent recorded. The escrow provider pays the CloseLayer fee from this commission at closing. Prior approvals are now stale." };
+  }, [txPath(fd)]);
+}
+
+export async function withdrawClosingFeeAction(_: FormState, fd: FormData) {
+  return act("mutation", async (uid) => {
+    await withdrawClosingFee(uid, str(fd, "transactionId"));
+    return { message: "Consent withdrawn. The closing cannot be authorized until the fee is arranged." };
   }, [txPath(fd)]);
 }
 

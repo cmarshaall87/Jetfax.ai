@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { currencyExposure } from "@/core/fx-exposure";
-import { bpsOfAmount, feeFor } from "@/core/pricing";
+import { bpsOfAmount, feeDeductible, feeFor, percentWithBounds, stressTest } from "@/core/pricing";
 import { safeNext } from "@/lib/safe-next";
 import { getIntegrations, listProviders } from "@/integrations/registry";
 import { getAssetModule } from "@/modules/assets/registry";
@@ -55,11 +55,12 @@ describe("fiat-only partner architecture", () => {
     expect(JSON.stringify(ev)).not.toMatch(/iban|swift|bic|account number|routing/i);
     expect(ev.simulated).toBe(true);
   });
-  it("billing covers software only, with monthly and annual plans", () => {
+  it("billing has no mandatory subscription: pay at closing, or enterprise volume pricing", () => {
     const b = getIntegrations().billing;
-    expect(b.plans().find((p) => p.key === "starter")).toMatchObject({ name: "Independent", priceMinor: 0, currency: "USD" });
-    expect(b.plans().find((p) => p.key === "professional")).toMatchObject({ priceMinor: 9_900, interval: "month" });
-    expect(b.transactionFees().every((f) => f.professionalMinor <= f.independentMinor)).toBe(true);
+    expect(b.plans().map((p) => p.key)).toEqual(["starter", "enterprise"]);
+    expect(b.plans().every((p) => p.priceMinor === 0)).toBe(true);
+    expect(b.plans()[0]).toMatchObject({ name: "Pay at closing" });
+    expect(b.transactionFees().map((f) => f.feeMinor)).toEqual([19_900, 29_900, 59_900, 99_900, 199_900]);
   });
 });
 
@@ -82,20 +83,34 @@ describe("asset classes", () => {
   });
 });
 
-describe("pricing for small and large deals (proposed)", () => {
-  it("keeps a $100,000 boat affordable", () => {
-    const { feeMinor } = feeFor(10_000_000);
-    expect(feeMinor).toBe(14_900);                          // $149
-    expect(bpsOfAmount(feeMinor, 10_000_000)).toBe(14);     // 0.14% of the price
-    expect(bpsOfAmount(feeMinor, 1_000_000)).toBe(149);     // 1.49% of an illustrative 10% commission
-  });
-  it("scales by tier and plan, with cross-border deals on the international tier", () => {
-    expect(feeFor(57_500_000).feeMinor).toBe(29_900);
-    expect(feeFor(57_500_000, "professional").feeMinor).toBe(19_900);
-    expect(feeFor(300_000_000).feeMinor).toBe(49_900);
-    expect(feeFor(2_500_000_000).tier.key).toBe("international");
-    expect(feeFor(10_000_000, "independent", true).feeMinor).toBe(99_900);
+describe("pay-at-closing pricing (proposed)", () => {
+  it("matches the fee schedule from the feasibility review", () => {
+    // price → fee, and fee as share of an illustrative 10% commission
+    const cases: [number, number, number][] = [
+      [9_500_000, 19_900, 209], [57_500_000, 29_900, 52], [250_000_000, 59_900, 23], [1_000_000_000, 99_900, 9], [2_500_000_000, 199_900, 7],
+    ];
+    for (const [price, fee, bpsOfCommission] of cases) {
+      expect(feeFor(price).feeMinor).toBe(fee);
+      expect(bpsOfAmount(fee, price / 10)).toBe(bpsOfCommission);
+    }
+    expect(feeFor(10_000_000).feeMinor).toBe(19_900); // a $100,000 boat: $199, about 2% of a $10,000 commission
     expect(() => feeFor(0)).toThrow();
+  });
+  it("is deducted only in currencies with a published price point", () => {
+    expect(["USD", "EUR", "GBP", "CHF"].every(feeDeductible)).toBe(true);
+    expect(feeDeductible("SGD")).toBe(false);
+  });
+  it("reproduces the planning model's scenarios exactly", () => {
+    const base = { feeUsd: 299, freePct: 10, variablePerInitiatedUsd: 65, variablePerCompletedUsd: 20 };
+    expect(stressTest({ ...base, initiated: 1_500, completionPct: 70, fixedUsd: 150_000, acquisitionUsd: 37_500 }))
+      .toEqual({ completed: 1_050, paid: 945, revenue: 282_555, variable: 118_500, result: -23_445 });
+    expect(stressTest({ ...base, initiated: 500, completionPct: 60, fixedUsd: 150_000, acquisitionUsd: 15_000 }).result).toBe(-122_770);
+    expect(stressTest({ ...base, feeUsd: 399, initiated: 4_000, completionPct: 75, fixedUsd: 250_000, acquisitionUsd: 75_000 }).result).toBe(432_300);
+  });
+  it("computes percentage benchmarks with minimum and maximum", () => {
+    expect(percentWithBounds(10_000_000, 150, 30_000, 300_000)).toBe(150_000);
+    expect(percentWithBounds(1_000_000, 150, 30_000, 300_000)).toBe(30_000);
+    expect(percentWithBounds(57_500_000, 150, 30_000, 300_000)).toBe(300_000);
   });
 });
 

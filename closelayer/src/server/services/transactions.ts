@@ -13,7 +13,7 @@ import {
 import { getTemplate } from "@/modules/assets/registry";
 import { sequential, withUser, type Db } from "../db/pool";
 import {
-  mapApproval, mapAudit, mapCondition, mapDocument, mapFunding, mapFx, mapItem, mapParticipant, mapTransaction,
+  mapApproval, mapAudit, mapCondition, mapDocument, mapFee, mapFunding, mapFx, mapItem, mapParticipant, mapTransaction,
   mapVerification, mapVersion,
 } from "../db/mappers";
 import { loadTxActor } from "./context";
@@ -77,7 +77,8 @@ export async function getClosingRoom(userId: string, txId: string): Promise<Clos
       () => db.query(`select a.*, o.name as org_name, u.full_name as decided_by_name from public.approval_records a
                   left join public.organizations o on o.id = a.organization_id
                   left join public.users u on u.id = a.decided_by where a.transaction_id = $1 order by a.created_at`, [txId]),
-      () => db.query("select * from public.settlement_schedules where transaction_id = $1", [txId]),
+      () => db.query(`select s.*, o.name as fee_org_name from public.settlement_schedules s
+                  left join public.organizations o on o.id = s.fee_authorized_org where s.transaction_id = $1`, [txId]),
       () => db.query("select * from public.settlement_line_items where transaction_id = $1 order by party, sort_order, created_at", [txId]),
       () => db.query(`select e.*, u.full_name as actor_name from public.audit_events e
                   left join public.users u on u.id = e.actor_user_id
@@ -95,7 +96,7 @@ export async function getClosingRoom(userId: string, txId: string): Promise<Clos
     const s = sched.rows[0];
     const schedule: SettlementSchedule | null = s ? {
       id: s.id, transactionId: s.transaction_id, currency: s.currency.trim(), scheduledClosingAt: s.scheduled_closing_at,
-      closingLocation: s.closing_location, notes: s.notes, items: items.rows.map(mapItem),
+      closingLocation: s.closing_location, notes: s.notes, items: items.rows.map(mapItem), fee: mapFee(s),
     } : null;
     const room = {
       transaction,

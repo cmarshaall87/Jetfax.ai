@@ -10,7 +10,7 @@ const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" 
 /** Display only: integer cents within the safe range convert exactly for formatting. */
 const usd = (minor: number) => USD.format(minor / 100);
 
-/** Shows what one closing costs relative to the boat price and the broker's commission. Proposed prices; illustrative only. */
+/** Shows the broker what one closing costs: nothing upfront, a fixed fee paid from the commission at closing. Proposed prices; illustrative only. */
 export function ClosingCost() {
   const [price, setPrice] = useState("100000");
   const [commission, setCommission] = useState("10");
@@ -20,8 +20,9 @@ export function ClosingCost() {
       const c = Number(commission);
       if (!/^\d{1,2}(\.\d{1,2})?$/.test(commission) || c <= 0 || c > 20) throw new RangeError("Commission must be between 0 and 20%.");
       const commissionMinor = Math.floor((priceMinor * Math.round(c * 100)) / 10_000);
-      const ind = feeFor(priceMinor); const pro = feeFor(priceMinor, "professional");
-      return { ok: true as const, ind, pro, priceMinor, commissionMinor };
+      const ind = feeFor(priceMinor);
+      if (ind.feeMinor > commissionMinor) throw new RangeError("The commission is smaller than the closing fee.");
+      return { ok: true as const, ind, priceMinor, commissionMinor, netMinor: commissionMinor - ind.feeMinor };
     } catch (e) {
       return { ok: false as const, error: e instanceof Error ? e.message : "Invalid input" };
     }
@@ -36,13 +37,16 @@ export function ClosingCost() {
       <div className="rounded-lg border bg-card p-5" aria-live="polite">
         {r.ok ? (
           <>
-            <p className="text-sm text-muted-foreground">One closing on CloseLayer · {r.ind.tier.label}</p>
-            <p className="mt-1 font-serif text-4xl text-navy-900" data-closing-fee>{usd(r.ind.feeMinor)}</p>
-            <p className="mt-1 text-sm text-navy-900">{pct(bpsOfAmount(r.ind.feeMinor, r.priceMinor))} of the price · {pct(bpsOfAmount(r.ind.feeMinor, r.commissionMinor))} of a {usd(r.commissionMinor)} commission</p>
-            <p className="mt-3 text-xs text-muted-foreground">Professional plan ($99/month): {usd(r.pro.feeMinor)} per closing. No subscription needed on the Independent plan.</p>
+            <dl className="grid grid-cols-3 gap-3 border-b pb-4 text-center">
+              <div><dt className="text-xs text-muted-foreground">Upfront</dt><dd className="font-serif text-2xl text-navy-900" data-upfront>$0</dd></div>
+              <div><dt className="text-xs text-muted-foreground">If it doesn&apos;t close</dt><dd className="font-serif text-2xl text-navy-900">$0</dd></div>
+              <div><dt className="text-xs text-muted-foreground">At closing</dt><dd className="font-serif text-2xl text-navy-900" data-closing-fee>{usd(r.ind.feeMinor)}</dd></div>
+            </dl>
+            <p className="mt-4 text-sm text-navy-900">Paid from your {usd(r.commissionMinor)} commission by the escrow provider at settlement — {pct(bpsOfAmount(r.ind.feeMinor, r.commissionMinor))} of it.</p>
+            <p className="mt-1 text-sm text-navy-900">You receive <strong data-broker-net>{usd(r.netMinor)}</strong>. The buyer and seller pay nothing extra to CloseLayer.</p>
           </>
         ) : <p role="alert" className="text-sm text-claret-600">{r.error}</p>}
-        <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Proposed test pricing, illustrative only. Escrow, FX and insurance are quoted and charged separately by the independent providers. Who pays the fee — broker or buyer — is agreed between them.</p>
+        <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Proposed test pricing, illustrative only. Escrow, FX and insurance are quoted and charged separately by the independent providers. The fee is fixed by deal size, never a percentage of commission, and is shown on the closing statement every party approves.</p>
       </div>
     </div>
   );

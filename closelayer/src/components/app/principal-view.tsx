@@ -49,6 +49,7 @@ export function PrincipalView({ txId, roleLabel, steps, next, priceMinor, deposi
               <div className="flex justify-between"><dt className="text-muted-foreground">Purchase price</dt><dd className="font-medium tabular-nums"><Money minor={priceMinor} currency={currency} /></dd></div>
               <div className="flex justify-between"><dt className="text-muted-foreground">Deposit</dt><dd className="tabular-nums"><Money minor={depositMinor} currency={currency} /></dd></div>
               <div className="flex justify-between border-t pt-2"><dt className="text-muted-foreground">Balance due at closing (buyer)</dt><dd className="font-medium tabular-nums"><Money minor={dueMinor} currency={currency} /></dd></div>
+              <div className="flex justify-between border-t pt-2" data-principal-fee><dt className="text-muted-foreground">CloseLayer fee to you</dt><dd className="tabular-nums">None — paid by the broker at closing</dd></div>
             </dl>
             <Button asChild variant="outline" size="sm" className="mt-4 w-full"><Link href={`/app/transactions/${txId}/settlement`}>See the full closing statement</Link></Button>
           </CardContent>
