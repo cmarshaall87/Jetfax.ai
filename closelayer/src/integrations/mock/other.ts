@@ -1,4 +1,5 @@
 import type { BillingPlan, BillingProvider, BrokerageSystemConnector, ProtectionProvider, SignatureProvider } from "../types";
+import { FEE_TIERS } from "@/core/pricing";
 import { now, simId, stableRef } from "./util";
 
 export const mockDocuSign: SignatureProvider = {
@@ -63,19 +64,15 @@ export const mockBrokerageConnector: BrokerageSystemConnector = {
 };
 
 const PLANS: BillingPlan[] = [
-  { key: "starter", name: "Independent brokerage", audience: "Independent brokers and dealers", priceMinor: 59_900, currency: "USD", interval: "month", seats: 5,
-    features: ["Unlimited closing rooms", "Standard asset checklists", "Document vault and audit record", "Partner status tracking"] },
-  { key: "professional", name: "Enterprise brokerage licence", audience: "Multi-office brokerages", priceMinor: 6_000_000, currency: "USD", interval: "year", seats: 50,
-    features: ["Everything in Independent", "Custom closing templates", "CRM import mapping", "Priority support"] },
-  { key: "enterprise", name: "Platform & API", audience: "Marketplaces, family offices, white-label", priceMinor: 15_000_000, currency: "USD", interval: "year", seats: 250,
-    features: ["Enterprise API licence", "White-label closing rooms", "Private deployment", "Dedicated success team"] },
+  { key: "starter", name: "Independent", audience: "Solo brokers — pay only when you close", priceMinor: 0, currency: "USD", interval: "month", seats: 2,
+    features: ["No subscription, no commitment", "Per-closing fee from $149 (deals up to $250k)", "Shared closing link for buyer and seller", "Escrow coordination and commission instructions"] },
+  { key: "professional", name: "Professional", audience: "Active brokers and small firms", priceMinor: 9_900, currency: "USD", interval: "month", seats: 10,
+    features: ["Lower per-closing fees (from $99)", "Brokerage branding", "Multiple simultaneous deals", "Reporting and priority support"] },
+  { key: "enterprise", name: "Enterprise", audience: "Brokerage houses, dealers, marketplaces", priceMinor: 0, currency: "USD", interval: "year", seats: 250,
+    features: ["Custom annual licence", "White-label closing rooms", "API and CRM integrations", "Brokerage-wide deployment"] },
 ];
 
-const FEES = [
-  { key: "standard", label: "Standard transaction technology fee", fromMinor: 150_000, toMinor: 500_000, currency: "USD" },
-  { key: "complex", label: "Complex international transaction workflow", fromMinor: 500_000, toMinor: 1_500_000, currency: "USD" },
-  { key: "white_label", label: "White-label implementation (one-off)", fromMinor: 1_000_000, toMinor: 5_000_000, currency: "USD" },
-];
+const FEES = FEE_TIERS.map((t) => ({ key: t.key, label: t.label, independentMinor: t.independentMinor, professionalMinor: t.professionalMinor, currency: "USD" }));
 
 export const mockStripe: BillingProvider = {
   key: "stripe_mock", vendor: "Stripe", category: "billing", mode: "mock", partnerStatus: "candidate",

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { safeNext } from "@/lib/safe-next";
 import { ActionForm, SubmitButton } from "@/components/app/action-form";
 import { Input, Label, Select } from "@/components/ui/input";
 import { registerAction } from "../actions";
@@ -9,13 +10,15 @@ export const metadata: Metadata = { title: "Create workspace" };
 const KINDS = [["family_office", "Family office"], ["private_buyer", "Private buyer"], ["seller_entity", "Seller / holding entity"], ["brokerage", "Brokerage"],
   ["law_firm", "Law firm"], ["escrow_partner", "Escrow partner"], ["financial_institution", "Financial institution"], ["corporate", "Corporate"]];
 
-export default function RegisterPage() {
+export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const next = safeNext((await searchParams).next);
   return (
     <div className="w-full max-w-lg">
       <p className="eyebrow">New workspace</p>
       <h1 className="mt-2 text-3xl font-semibold text-navy-900">Create your organization</h1>
       <p className="mt-2 text-sm text-muted-foreground">You become the owner of a new, isolated workspace on a simulated trial. Use fictional details only.</p>
       <ActionForm action={registerAction} className="mt-8 grid gap-4 sm:grid-cols-2">
+        <input type="hidden" name="next" value={next} />
         <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="fullName">Full name</Label><Input id="fullName" name="fullName" required minLength={2} maxLength={160} autoComplete="name" /></div>
         <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="email">Work email</Label><Input id="email" name="email" type="email" required autoComplete="email" /></div>
         <div className="space-y-1.5 sm:col-span-2">

@@ -119,3 +119,32 @@ describe("database error mapping", () => {
     expect(fromDatabaseError({ code: "XX000" })).toBeUndefined();
   });
 });
+
+import { closingTracker, nextStepsFor } from "@/core/engine/tracker";
+
+describe("closing tracker (simple status for buyers and sellers)", () => {
+  const conds = [
+    cond({ id: "k1", code: "buyer.kyb", status: "satisfied" }), cond({ id: "k2", code: "seller.kyb", status: "satisfied" }),
+    cond({ id: "p", code: "funding.payment_details", status: "open", responsiblePartyRole: "buyer_counsel" }),
+    cond({ id: "s", code: "inspection.survey", category: "inspection", status: "open", responsiblePartyRole: "buyer", requiresEvidence: true }),
+  ];
+  it("marks completed steps and exactly one current step", () => {
+    const steps = closingTracker({ transaction: tx(), conditions: conds, documents: [], funding: [], approvals: [] });
+    expect(steps.filter((s) => s.state === "current")).toHaveLength(1);
+    expect(steps.find((s) => s.key === "verified")!.state).toBe("complete");
+    expect(steps.find((s) => s.key === "agreement")!.state).toBe("current");
+    expect(steps.at(-1)!.key).toBe("settled");
+  });
+  it("never shows settlement complete before the partner confirms", () => {
+    const steps = closingTracker({ transaction: tx({ status: "authorized" }), conditions: conds, documents: [], funding: [], approvals: allApprovals(3) });
+    expect(steps.find((s) => s.key === "approved")!.state).toBe("complete");
+    expect(steps.find((s) => s.key === "settled")!.state).not.toBe("complete");
+  });
+  it("lists only the buyer's own actions as next steps", () => {
+    expect(nextStepsFor(["buyer"], { transaction: tx(), conditions: conds, approvals: [] }).map((s) => s.key)).toEqual(["c:s"]);
+    expect(nextStepsFor(["seller"], { transaction: tx(), conditions: conds, approvals: [] })).toEqual([]);
+    const ready = nextStepsFor(["seller"], { transaction: tx({ status: "ready_to_close" }), conditions: [], approvals: [] });
+    expect(ready.map((s) => s.href)).toEqual(["settlement"]);
+    expect(nextStepsFor(["seller"], { transaction: tx({ status: "ready_to_close" }), conditions: [], approvals: allApprovals(3) })).toEqual([]);
+  });
+});

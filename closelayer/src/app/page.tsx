@@ -1,5 +1,6 @@
-import { ArrowRight, Check, FileLock2, Fingerprint, Landmark, ScrollText, ShieldHalf, Workflow, X } from "lucide-react";
+import { ArrowRight, Check, FileLock2, Fingerprint, Landmark, PhoneCall, ScrollText, ShieldHalf, Workflow, X } from "lucide-react";
 import Link from "next/link";
+import { ClosingCost } from "@/components/app/closing-cost";
 import { FxExposureCalculator } from "@/components/app/fx-exposure-calculator";
 import { Logo } from "@/components/app/logo";
 import { SimulationBanner } from "@/components/app/simulation-banner";
@@ -27,6 +28,27 @@ const FLOW = [
   { icon: Check, title: "Verified closing", body: "Seller paid, broker paid, buyer receives ownership documents — released by the escrow provider per the agreed terms." },
 ];
 
+const SIMPLE = [
+  { who: "The broker", title: "Start a closing in minutes", body: "Asset, price, buyer email, seller email. Keep your CRM, listings and purchase agreement — CloseLayer adds the checklist, verification and escrow coordination." },
+  { who: "The buyer", title: "One link. Your next step. Done.", body: "See exactly what is needed from you and where your money is — confirmed by the escrow provider, not by email." },
+  { who: "The seller", title: "Know the buyer is real and funded", body: "Verified identity, institution-confirmed funds and a closing statement — including commissions — agreed before anything is released." },
+];
+
+const SECURITY = [
+  { icon: Landmark, title: "Funds never touch CloseLayer", body: "Buyers pay an independent, contracted escrow provider directly. No CloseLayer bank account or wallet — so no balance held by us that could be targeted." },
+  { icon: PhoneCall, title: "Wire-fraud resistant", body: "Bank details are confirmed directly with the escrow provider by phone. CloseLayer never sends or displays them, so they cannot be swapped in an email." },
+  { icon: ShieldHalf, title: "Release only on agreed conditions", body: "Inspections, documents and both parties' approval come first. The escrow provider releases funds — software cannot." },
+  { icon: Fingerprint, title: "Verified people", body: "Identity, company ownership and proof of funds checked by specialist verification partners." },
+  { icon: ScrollText, title: "Tamper-evident record", body: "Every action is written to an append-only, hash-chained record. Changes to agreed terms automatically void earlier approvals." },
+  { icon: FileLock2, title: "Private by default", body: "Each deal is sealed off at the database level; documents are stored privately and opened only through links that expire in 60 seconds." },
+];
+
+const PLANS = [
+  { name: "Independent", price: "$0 / month", body: "Pay per closing: $149 up to $250k, $299 up to $1m, $499 up to $5m." },
+  { name: "Professional", price: "$99 / month", body: "Lower per-closing fees from $99, branding, multiple live deals, reporting." },
+  { name: "Enterprise", price: "Custom", body: "White-label, API and CRM integration across a brokerage house or marketplace." },
+];
+
 export default function Landing() {
   const classes = Object.values(ASSET_MODULES).map((m) => m.label);
   return (
@@ -44,15 +66,17 @@ export default function Landing() {
           <div>
             <p className="eyebrow text-gold-400">The trust infrastructure for high-value transactions</p>
             <h1 className="mt-4 font-serif text-5xl font-semibold leading-[1.05] text-ivory-50 md:text-6xl">
-              Buy with confidence.<br />Sell with certainty.
+              The smarter way to close.
             </h1>
+            <p className="mt-3 font-serif text-2xl text-gold-300">More confidence. Less complexity.</p>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-ivory-200/80">
-              CloseLayer provides secure, independent transaction infrastructure that makes buying and selling high-value assets simpler,
-              more transparent and better protected. Independent escrow. Institutional foreign exchange. Verified transactions.
-              One seamless closing experience.
+              One deal. One link. One closing. Brokers start a closing in minutes; buyers and sellers get a single secure link showing
+              only what they need to do. Funds stay with an independent escrow provider from the first dollar to the last — from a
+              $100,000 boat to a superyacht.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild variant="gold" size="lg"><Link href="/login">Explore the demo closing room <ArrowRight /></Link></Button>
+              <Button asChild variant="gold" size="lg"><Link href="/app/transactions/start">Start a closing <ArrowRight /></Link></Button>
+              <Button asChild variant="outline" size="lg" className="border-ivory-200/30 bg-transparent text-ivory-100 hover:bg-navy-800"><Link href="/login">Explore the demo</Link></Button>
             </div>
           </div>
           <div className="rounded-lg border border-navy-700 bg-navy-800/60 p-6 text-ivory-100 shadow-2xl">
@@ -70,6 +94,38 @@ export default function Landing() {
       </header>
 
       <main className="container space-y-24 py-20">
+        <section>
+          <p className="eyebrow">Simple on both sides</p>
+          <h2 className="mt-2 font-serif text-3xl font-semibold text-navy-900">Like tracking a delivery — not like using a bank.</h2>
+          <div className="mt-8 grid gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-3">
+            {SIMPLE.map(({ who, title, body }) => (
+              <div key={who} className="bg-card p-6"><p className="eyebrow">{who}</p><h3 className="mt-2 font-semibold text-navy-900">{title}</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</p></div>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-lg bg-navy-900 p-8 text-ivory-100 md:p-12">
+          <p className="eyebrow text-gold-400">Security at every step</p>
+          <h2 className="mt-2 font-serif text-3xl font-semibold text-ivory-50">Built so that money cannot go to the wrong place.</h2>
+          <ul className="mt-8 grid gap-6 md:grid-cols-3">
+            {SECURITY.map(({ icon: Icon, title, body }) => (
+              <li key={title}><Icon className="size-5 text-gold-400" aria-hidden /><p className="mt-3 font-medium text-ivory-50">{title}</p><p className="mt-1 text-sm leading-relaxed text-ivory-200/80">{body}</p></li>
+            ))}
+          </ul>
+        </section>
+
+        <section>
+          <p className="eyebrow">Cost-efficient by design</p>
+          <h2 className="mt-2 font-serif text-3xl font-semibold text-navy-900">Priced for a $100,000 boat. Ready for a $100 million yacht.</h2>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">No subscription for independent brokers: pay only when you open a closing, scaled to the size of the deal. Because CloseLayer never holds funds, there is no float, no banking margin and no hidden spread in our fee.</p>
+          <div className="mt-8"><ClosingCost /></div>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {PLANS.map((p) => (
+              <div key={p.name} className="rounded-lg border bg-card p-5"><p className="font-semibold text-navy-900">{p.name}</p><p className="mt-1 font-serif text-2xl text-navy-900">{p.price}</p><p className="mt-1 text-sm text-muted-foreground">{p.body}</p></div>
+            ))}
+          </div>
+        </section>
+
         <section className="grid gap-6 md:grid-cols-2">
           <div className="rounded-lg border bg-card p-8">
             <p className="eyebrow">What CloseLayer is not</p>

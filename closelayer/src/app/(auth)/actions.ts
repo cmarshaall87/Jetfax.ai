@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/app/action-form";
 import { DomainError } from "@/core/engine/errors";
+import { safeNext } from "@/lib/safe-next";
 import { signIn, signUp } from "@/server/auth/session";
 import { clientIp, enforceRateLimit } from "@/server/security/request";
 import { bootstrapOrganization, registerSchema } from "@/server/services/organizations";
@@ -21,7 +22,7 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   const ok = await signIn(email, password);
   // Generic message: do not reveal whether the account exists.
   if (!ok) return { ok: false, error: "Those credentials were not recognised." };
-  redirect("/app");
+  redirect(safeNext(fd.get("next")));
 }
 
 export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -42,5 +43,5 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   }
   const ok = await signIn(p.email, p.password);
   if (!ok) return { ok: true, message: "Account created. Check your email to confirm, then sign in." };
-  redirect("/app");
+  redirect(safeNext(fd.get("next")));
 }

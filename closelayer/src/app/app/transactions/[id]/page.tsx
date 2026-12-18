@@ -1,16 +1,19 @@
 import { AlertTriangle, CheckCircle2, Users } from "lucide-react";
 import { ActionForm, SubmitButton } from "@/components/app/action-form";
+import { ClosingTracker } from "@/components/app/closing-tracker";
 import { Money } from "@/components/app/money";
+import { PrincipalView } from "@/components/app/principal-view";
 import { StatusPill } from "@/components/app/status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Alert, Progress } from "@/components/ui/misc";
 import { canManageParticipants, canTransition } from "@/core/authz/policy";
 import { STATUS_LABEL, TRANSITIONS } from "@/core/engine/states";
+import { closingTracker, nextStepsFor } from "@/core/engine/tracker";
 import type { TxStatus } from "@/core/types";
 import { formatDate, humanize } from "@/lib/utils";
 import { getAssetModule } from "@/modules/assets/registry";
-import { addParticipantAction, transitionAction } from "../../actions";
+import { addParticipantAction, createInvitationAction, revokeInvitationAction, transitionAction } from "../../actions";
 import { loadRoom } from "./room";
 
 export default async function Overview({ params }: { params: Promise<{ id: string }> }) {
@@ -23,9 +26,31 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
   const myRoles = actor.viewRoles.map(humanize).join(", ") || (actor.isCreatorOrgMember ? "Creating organization" : "—");
   const readOnly = actor.actingRoles.length === 0 && !actor.isCreatorOrgActor;
 
+  const steps = closingTracker(room);
+  // Buyers and sellers (principals only) get the simple view; brokers, counsel and escrow get the full workspace.
+  const principalOnly = actor.viewRoles.length > 0 && actor.viewRoles.every((r) => r === "buyer" || r === "seller");
+  if (principalOnly) {
+    const broker = room.participants.find((p) => p.partyRole === "seller_broker" || p.partyRole === "buyer_broker");
+    return (
+      <PrincipalView txId={tx.id} roleLabel={actor.viewRoles.map((r) => (r === "buyer" ? "buyer" : "seller")).join(" & ")} steps={steps}
+        next={readOnly ? [] : nextStepsFor(actor.actingRoles, room)} priceMinor={tx.priceMinor} depositMinor={tx.depositMinor}
+        dueMinor={r.settlement?.buyer.dueAtClosing ?? tx.priceMinor - tx.depositMinor} currency={tx.currency} brokerName={broker?.organizationName ?? null} />
+    );
+  }
+  const canInvite = canManageParticipants(actor).allowed && !["closed", "cancelled", "settlement_confirmed"].includes(tx.status);
+  const pendingInvites = room.invitations.filter((i) => i.status === "pending");
+
   return (
     <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
       <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Closing progress</CardTitle>
+            <CardDescription>Where this closing stands, in plain terms. Financial steps only complete when the responsible independent provider confirms them.</CardDescription>
+          </CardHeader>
+          <CardContent><ClosingTracker steps={steps} /></CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>Closing readiness</CardTitle>
@@ -89,17 +114,46 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
                 </li>
               ))}
             </ul>
-            {canManageParticipants(actor).allowed && !["closed", "cancelled", "settlement_confirmed"].includes(tx.status) && (
-              <details className="mt-4 rounded-md border p-3">
-                <summary className="cursor-pointer text-sm font-medium text-navy-900">Invite an organization</summary>
-                <ActionForm action={addParticipantAction} className="mt-3 grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end" resetOnSuccess>
+            {room.invitations.length > 0 && (
+              <ul className="mt-4 divide-y rounded-md border" aria-label="Invitations">
+                {room.invitations.slice(0, 8).map((i) => (
+                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm" data-invitation={i.status}>
+                    <span><span className="font-medium text-navy-900">{humanize(i.partyRole)}</span> <span className="text-muted-foreground">· {i.email}</span></span>
+                    <span className="flex items-center gap-2">
+                      <StatusPill status={i.status === "pending" ? "pending" : i.status === "accepted" ? "confirmed" : "cancelled"} label={i.status === "pending" ? `Invited · expires ${formatDate(i.expiresAt)}` : humanize(i.status)} />
+                      {canInvite && i.status === "pending" && (
+                        <ActionForm action={revokeInvitationAction} compact>
+                          <input type="hidden" name="transactionId" value={tx.id} /><input type="hidden" name="invitationId" value={i.id} />
+                          <SubmitButton size="sm" variant="ghost">Revoke</SubmitButton>
+                        </ActionForm>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {canInvite && (
+              <div className="mt-4 space-y-3">
+                <ActionForm action={createInvitationAction} className="grid gap-3 rounded-md border p-3 sm:grid-cols-[1fr_190px_auto] sm:items-end" resetOnSuccess>
                   <input type="hidden" name="transactionId" value={tx.id} />
-                  <div className="space-y-1"><Label htmlFor="orgSlug">Workspace ID (exact)</Label><Input id="orgSlug" name="orgSlug" placeholder="e.g. harbourline-escrow" required /></div>
-                  <div className="space-y-1"><Label htmlFor="partyRole">Party role</Label>
-                    <Select id="partyRole" name="partyRole">{["buyer", "seller", "buyer_broker", "seller_broker", "buyer_counsel", "seller_counsel", "escrow_agent", "observer"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</Select></div>
-                  <SubmitButton size="default">Invite</SubmitButton>
+                  <div className="space-y-1"><Label htmlFor="inviteEmail">Invite by email</Label><Input id="inviteEmail" name="email" type="email" placeholder="name@firm.com" required autoComplete="off" /></div>
+                  <div className="space-y-1"><Label htmlFor="inviteRole">As</Label>
+                    <Select id="inviteRole" name="partyRole" defaultValue={pendingInvites.length === 0 && !room.participants.some((p) => p.partyRole === "buyer") ? "buyer" : "buyer_counsel"}>
+                      {["buyer", "seller", "buyer_broker", "seller_broker", "buyer_counsel", "seller_counsel", "escrow_agent"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}
+                    </Select></div>
+                  <SubmitButton size="default">Create link</SubmitButton>
                 </ActionForm>
-              </details>
+                <details className="rounded-md border p-3">
+                  <summary className="cursor-pointer text-sm text-muted-foreground">Add an organization that already uses CloseLayer (workspace ID)</summary>
+                  <ActionForm action={addParticipantAction} className="mt-3 grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end" resetOnSuccess>
+                    <input type="hidden" name="transactionId" value={tx.id} />
+                    <div className="space-y-1"><Label htmlFor="orgSlug">Workspace ID (exact)</Label><Input id="orgSlug" name="orgSlug" placeholder="e.g. harbourline-escrow" required /></div>
+                    <div className="space-y-1"><Label htmlFor="partyRole">Party role</Label>
+                      <Select id="partyRole" name="partyRole">{["buyer", "seller", "buyer_broker", "seller_broker", "buyer_counsel", "seller_counsel", "escrow_agent", "observer"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</Select></div>
+                    <SubmitButton size="default">Add</SubmitButton>
+                  </ActionForm>
+                </details>
+              </div>
             )}
           </CardContent>
         </Card>

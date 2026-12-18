@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { currencyExposure } from "@/core/fx-exposure";
+import { bpsOfAmount, feeFor } from "@/core/pricing";
+import { safeNext } from "@/lib/safe-next";
 import { getIntegrations, listProviders } from "@/integrations/registry";
 import { getAssetModule } from "@/modules/assets/registry";
 
@@ -55,8 +57,9 @@ describe("fiat-only partner architecture", () => {
   });
   it("billing covers software only, with monthly and annual plans", () => {
     const b = getIntegrations().billing;
-    expect(b.plans().find((p) => p.key === "starter")).toMatchObject({ priceMinor: 59_900, currency: "USD", interval: "month" });
-    expect(b.transactionFees().every((f) => f.fromMinor < f.toMinor)).toBe(true);
+    expect(b.plans().find((p) => p.key === "starter")).toMatchObject({ name: "Independent", priceMinor: 0, currency: "USD" });
+    expect(b.plans().find((p) => p.key === "professional")).toMatchObject({ priceMinor: 9_900, interval: "month" });
+    expect(b.transactionFees().every((f) => f.professionalMinor <= f.independentMinor)).toBe(true);
   });
 });
 
@@ -75,6 +78,32 @@ describe("asset classes", () => {
         expect(c, `${t.key}`).toMatchObject({ required: true, verification: { kind: "payment_details" } });
         expect(t.conditions.find((x) => x.code === "protection.written_confirmation")).toMatchObject({ required: false, requiresEvidence: true });
       }
+    }
+  });
+});
+
+describe("pricing for small and large deals (proposed)", () => {
+  it("keeps a $100,000 boat affordable", () => {
+    const { feeMinor } = feeFor(10_000_000);
+    expect(feeMinor).toBe(14_900);                          // $149
+    expect(bpsOfAmount(feeMinor, 10_000_000)).toBe(14);     // 0.14% of the price
+    expect(bpsOfAmount(feeMinor, 1_000_000)).toBe(149);     // 1.49% of an illustrative 10% commission
+  });
+  it("scales by tier and plan, with cross-border deals on the international tier", () => {
+    expect(feeFor(57_500_000).feeMinor).toBe(29_900);
+    expect(feeFor(57_500_000, "professional").feeMinor).toBe(19_900);
+    expect(feeFor(300_000_000).feeMinor).toBe(49_900);
+    expect(feeFor(2_500_000_000).tier.key).toBe("international");
+    expect(feeFor(10_000_000, "independent", true).feeMinor).toBe(99_900);
+    expect(() => feeFor(0)).toThrow();
+  });
+});
+
+describe("post-sign-in redirect", () => {
+  it("allows only same-origin /app paths", () => {
+    expect(safeNext("/app/invitations/0f8c?t=abc_DEF-123")).toBe("/app/invitations/0f8c?t=abc_DEF-123");
+    for (const bad of ["https://evil.example", "//evil.example", "/app/../login", "/\\evil", "/apple", "/app//evil.example", "javascript:alert(1)", null, 42]) {
+      expect(safeNext(bad)).toBe("/app");
     }
   });
 });

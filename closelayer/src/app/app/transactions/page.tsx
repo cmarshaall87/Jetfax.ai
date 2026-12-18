@@ -19,7 +19,7 @@ export default async function Transactions() {
   const txs = await listTransactions(user.id);
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Transaction dashboard" title="Transactions" description="Only transactions your organization has been explicitly invited to are visible." actions={<Button asChild><Link href="/app/transactions/new">New transaction</Link></Button>} />
+      <PageHeader eyebrow="Transaction dashboard" title="Transactions" description="Only transactions your organization has been explicitly invited to are visible." actions={<div className="flex gap-2"><Button asChild variant="outline"><Link href="/app/transactions/new">Detailed setup</Link></Button><Button asChild><Link href="/app/transactions/start">Start a closing</Link></Button></div>} />
       <Card>
         <CardContent className="p-0">
           {txs.length === 0 ? <div className="p-6"><EmptyState title="No transactions">Register an asset, then open a closing room.</EmptyState></div> : (

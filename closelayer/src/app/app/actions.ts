@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { FormState } from "@/components/app/action-form";
+import type { ActionLink, FormState } from "@/components/app/action-form";
 import { DomainError } from "@/core/engine/errors";
 import type { TxStatus } from "@/core/types";
 import { getSessionUser, signOut } from "@/server/auth/session";
@@ -15,6 +15,7 @@ import { changePlan } from "@/server/services/billing";
 import { addCondition, resolveCondition } from "@/server/services/conditions";
 import { setDocumentReview, uploadDocument } from "@/server/services/documents";
 import { acceptFxQuote, requestFxQuote } from "@/server/services/fx";
+import { acceptInvitation, createInvitation, quickStartClosing, revokeInvitation, type IssuedInvitation } from "@/server/services/invitations";
 import { addMember, changeMemberRole, removeMember } from "@/server/services/organizations";
 import { requestConditionVerification, requestFundingStatus, submitAuthorizationsToPartner } from "@/server/services/partners";
 import { run } from "@/server/services/result";
@@ -27,7 +28,7 @@ const str = (fd: FormData, k: string) => {
   return typeof v === "string" ? v : "";
 };
 
-async function act(rule: keyof typeof RULES, fn: (userId: string) => Promise<{ message?: string } | void>, paths: string[]): Promise<FormState> {
+async function act(rule: keyof typeof RULES, fn: (userId: string) => Promise<{ message?: string; data?: ActionLink[] } | void>, paths: string[]): Promise<FormState> {
   const user = await getSessionUser();
   if (!user) return { ok: false, error: "Your session has expired. Please sign in again." };
   const r = await run(async () => {
@@ -35,7 +36,7 @@ async function act(rule: keyof typeof RULES, fn: (userId: string) => Promise<{ m
     return fn(user.id);
   });
   if (r.ok) for (const p of paths) revalidatePath(p, "layout");
-  return r.ok ? { ok: true, message: r.message } : { ok: false, error: r.error };
+  return r.ok ? { ok: true, message: r.message, links: r.data } : { ok: false, error: r.error };
 }
 
 const txPath = (fd: FormData) => `/app/transactions/${str(fd, "transactionId")}`;
@@ -228,4 +229,50 @@ export async function verifyAuditAction(_: FormState) {
     const r = await verifyAuditChain(uid);
     return { message: r.ok ? `Hash chain intact across ${r.checked} events.` : `Chain broken at event #${r.firstBroken}.` };
   }, []);
+}
+
+// ---------------------------------------------------------------------------
+// One deal, one link, one closing
+// ---------------------------------------------------------------------------
+const ROLE_LABEL: Record<string, string> = { buyer: "Buyer", seller: "Seller", buyer_broker: "Buyer's broker", seller_broker: "Seller's broker",
+  buyer_counsel: "Buyer's counsel", seller_counsel: "Seller's counsel", escrow_agent: "Escrow agent" };
+const toLinks = (inv: IssuedInvitation[]): ActionLink[] => inv.map((i) => ({ label: `${ROLE_LABEL[i.partyRole] ?? i.partyRole} · ${i.email}`, path: i.path }));
+
+export async function quickStartAction(_: FormState, fd: FormData): Promise<FormState> {
+  let txId = "";
+  const r = await act("mutation", async (uid) => {
+    const out = await quickStartClosing(uid, {
+      organizationId: str(fd, "organizationId"), partyRole: str(fd, "partyRole") as "seller_broker", assetClass: str(fd, "assetClass") as "yacht",
+      assetName: str(fd, "assetName"), currency: str(fd, "currency"), price: str(fd, "price"),
+      buyerEmail: str(fd, "buyerEmail"), sellerEmail: str(fd, "sellerEmail"), idempotencyKey: str(fd, "idempotencyKey"),
+    });
+    txId = out.transactionId;
+    return out.created
+      ? { message: `Closing room ready${out.invitations.length ? ` — send ${out.invitations.length === 1 ? "this link" : "these links"}:` : "."}`, data: toLinks(out.invitations) }
+      : { message: "This closing was already created (duplicate submission)." };
+  }, ["/app", "/app/transactions"]);
+  return r?.ok ? { ...r, links: [...(r.links ?? []), { label: "Open the closing room", path: `/app/transactions/${txId}` }] } : r;
+}
+
+export async function createInvitationAction(_: FormState, fd: FormData) {
+  return act("mutation", async (uid) => {
+    const inv = await createInvitation(uid, { transactionId: str(fd, "transactionId"), partyRole: str(fd, "partyRole"), email: str(fd, "email") });
+    return { message: "Invitation created. Any earlier link for this role no longer works.", data: toLinks([inv]) };
+  }, [txPath(fd)]);
+}
+
+export async function revokeInvitationAction(_: FormState, fd: FormData) {
+  return act("mutation", async (uid) => {
+    await revokeInvitation(uid, str(fd, "transactionId"), str(fd, "invitationId"));
+    return { message: "Invitation revoked." };
+  }, [txPath(fd)]);
+}
+
+export async function acceptInvitationAction(_: FormState, fd: FormData): Promise<FormState> {
+  let txId = "";
+  const r = await act("mutation", async (uid) => {
+    txId = await acceptInvitation(uid, { invitationId: str(fd, "invitationId"), token: str(fd, "token"), organizationId: str(fd, "organizationId") });
+  }, ["/app", "/app/transactions"]);
+  if (r?.ok && txId) redirect(`/app/transactions/${txId}`);
+  return r;
 }

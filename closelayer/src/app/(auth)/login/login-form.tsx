@@ -5,13 +5,14 @@ import { SubmitButton } from "@/components/app/action-form";
 import { Input, Label } from "@/components/ui/input";
 import { loginAction } from "../actions";
 
-export function LoginForm({ personas, demoPassword }: { personas: { email: string; name: string; role: string }[]; demoPassword?: string }) {
+export function LoginForm({ personas, demoPassword, next = "/app" }: { personas: { email: string; name: string; role: string }[]; demoPassword?: string; next?: string }) {
   const [state, action] = useActionState(loginAction, null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   return (
     <>
       <form action={action} className="mt-8 space-y-4">
+        <input type="hidden" name="next" value={next} />
         <div className="space-y-1.5">
           <Label htmlFor="email">Email</Label>
           <Input id="email" name="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />

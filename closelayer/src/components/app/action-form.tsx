@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Loader2 } from "lucide-react";
+import { Check, Copy, Loader2 } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export type FormState = { ok: boolean; message?: string; error?: string } | null;
+/** One-time links returned by an action (e.g. invitation links). Shown once; never stored in plain text. */
+export interface ActionLink { label: string; path: string }
+export type FormState = { ok: boolean; message?: string; error?: string; links?: ActionLink[] } | null;
 type Action = (prev: FormState, data: FormData) => Promise<FormState>;
 
 /**
@@ -28,6 +30,7 @@ export function ActionForm({ action, children, className, resetOnSuccess = false
           {state.ok ? state.message ?? "Saved." : state.error}
         </p>
       )}
+      {state?.ok && state.links && state.links.length > 0 && <LinkList links={state.links} />}
     </form>
   );
 }
@@ -39,5 +42,33 @@ export function SubmitButton({ children, className, ...props }: ButtonProps) {
       {pending && <Loader2 className="animate-spin" />}
       {children}
     </Button>
+  );
+}
+
+function LinkList({ links }: { links: ActionLink[] }) {
+  const invites = links.filter((l) => l.path.startsWith("/app/invitations/"));
+  const nav = links.filter((l) => !l.path.startsWith("/app/invitations/"));
+  return (
+    <ul className="mt-3 space-y-2" aria-label="Invitation links">
+      {invites.map((l) => <LinkRow key={l.path} link={l} />)}
+      {nav.map((l) => <li key={l.path}><Button asChild size="sm"><a href={l.path}>{l.label}</a></Button></li>)}
+      {invites.length > 0 && <li className="text-[11px] text-muted-foreground">Shown once. Send each link to that person directly — this prototype sends no email. Links expire after 14 days and only work for the invited email address.</li>}
+    </ul>
+  );
+}
+
+function LinkRow({ link }: { link: ActionLink }) {
+  const [copied, setCopied] = useState(false);
+  const url = typeof window === "undefined" ? link.path : `${window.location.origin}${link.path}`;
+  return (
+    <li className="rounded-md border bg-ivory-50 p-2">
+      <p className="text-xs font-medium text-navy-900">{link.label}</p>
+      <div className="mt-1 flex gap-2">
+        <input readOnly value={url} aria-label={`Link for ${link.label}`} data-invite-link className="h-8 min-w-0 flex-1 rounded border bg-card px-2 font-mono text-[11px]" onFocus={(e) => e.currentTarget.select()} />
+        <Button type="button" size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(url); setCopied(true); }}>
+          {copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy"}
+        </Button>
+      </div>
+    </li>
   );
 }

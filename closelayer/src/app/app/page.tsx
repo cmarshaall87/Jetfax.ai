@@ -34,7 +34,7 @@ export default async function Dashboard() {
         eyebrow={PORTAL_LABEL[portalFor(primary)]}
         title={`Good day, ${ctx.user.fullName.split(" ")[0] || "there"}`}
         description={<>Overview of transactions your organization{ctx.memberships.length > 1 ? "s are" : " is"} party to. All values are simulated.</>}
-        actions={<Button asChild><Link href="/app/transactions/new">New transaction</Link></Button>}
+        actions={<div className="flex gap-2"><Button asChild variant="outline"><Link href="/app/transactions/new">Detailed setup</Link></Button><Button asChild><Link href="/app/transactions/start">Start a closing</Link></Button></div>}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

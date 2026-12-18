@@ -91,8 +91,8 @@ export async function seed(client, { storage }) {
   }
   const plans = { buyer: "enterprise", seller: "professional", buyerBroker: "professional", sellerBroker: "professional",
     buyerCounsel: "professional", sellerCounsel: "professional", escrow: "enterprise", outsider: "starter" };
-  // Software licence pricing (USD): independent brokerage monthly; enterprise licences annual.
-  const pricing = { starter: [59_900, "month", 5], professional: [6_000_000, "year", 50], enterprise: [15_000_000, "year", 250] };
+  // Software pricing (USD, proposed): Independent $0/month (pay per closing), Professional $99/month, Enterprise custom.
+  const pricing = { starter: [0, "month", 2], professional: [9_900, "month", 10], enterprise: [0, "year", 250] };
   for (const [k, o] of Object.entries(ORGS)) {
     const plan = plans[k];
     await client.query(

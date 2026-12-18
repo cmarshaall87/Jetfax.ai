@@ -4,6 +4,11 @@ import { AUR, login, PERSONA } from "./helpers";
 test("landing page: fiat-only positioning and FX exposure calculator", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("The trust infrastructure for high-value transactions")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The smarter way to close." })).toBeVisible();
+  // Priced for a $100,000 boat
+  await expect(page.locator("[data-closing-fee]")).toHaveText("$149.00");
+  await page.locator("#cc-price").fill("575000");
+  await expect(page.locator("[data-closing-fee]")).toHaveText("$299.00");
   await expect(page.getByText("Additional unhedged currency cost")).toBeVisible();
   await expect(page.getByText("$1,125,000.00")).toBeVisible();
   await expect(page.getByText("$24,750,000.00")).toBeVisible();

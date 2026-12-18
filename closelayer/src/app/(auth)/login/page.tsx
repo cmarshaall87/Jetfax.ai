@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { safeNext } from "@/lib/safe-next";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/server/auth/session";
 import { LoginForm } from "./login-form";
@@ -19,16 +20,17 @@ const PERSONAS = [
   { email: "oscar.lindgren@corvid-ridge.example", name: "Oscar Lindgren", role: "Unrelated tenant · Corvid Ridge Capital (CH)" },
 ];
 
-export default async function LoginPage() {
-  if (await getSessionUser()) redirect("/app");
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const next = safeNext((await searchParams).next);
+  if (await getSessionUser()) redirect(next);
   const demo = process.env.DEMO_MODE === "true";
   return (
     <div className="w-full max-w-md">
       <p className="eyebrow">Secure sign-in</p>
       <h1 className="mt-2 text-3xl font-semibold text-navy-900">Welcome to CloseLayer</h1>
       <p className="mt-2 text-sm text-muted-foreground">Sign in to your organization&apos;s workspace.</p>
-      <LoginForm personas={demo ? PERSONAS : []} demoPassword={demo ? (process.env.DEMO_PASSWORD || "CloseLayer-Demo-2026") : undefined} />
-      <p className="mt-6 text-sm text-muted-foreground">New organization? <Link href="/register" className="text-navy-800 underline underline-offset-4">Create a workspace</Link></p>
+      <LoginForm next={next} personas={demo ? PERSONAS : []} demoPassword={demo ? (process.env.DEMO_PASSWORD || "CloseLayer-Demo-2026") : undefined} />
+      <p className="mt-6 text-sm text-muted-foreground">New organization? <Link href={next === "/app" ? "/register" : `/register?next=${encodeURIComponent(next)}`} className="text-navy-800 underline underline-offset-4">Create a workspace</Link></p>
     </div>
   );
 }

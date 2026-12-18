@@ -6,6 +6,13 @@ import { NextResponse, type NextRequest } from "next/server";
  * This is a convenience only — every page, action and route handler
  * verifies the session server-side, and the database enforces RLS.
  */
+function toLogin(req: NextRequest) {
+  const url = new URL("/login", req.url);
+  const back = req.nextUrl.pathname + req.nextUrl.search;
+  if (back !== "/app") url.searchParams.set("next", back); // validated again by the login action
+  return NextResponse.redirect(url);
+}
+
 export async function middleware(req: NextRequest) {
   if (process.env.AUTH_MODE === "supabase") {
     let res = NextResponse.next({ request: req });
@@ -20,10 +27,10 @@ export async function middleware(req: NextRequest) {
       },
     });
     const { data } = await sb.auth.getUser();
-    if (!data.user) return NextResponse.redirect(new URL("/login", req.url));
+    if (!data.user) return toLogin(req);
     return res;
   }
-  if (!req.cookies.get("cl_session")) return NextResponse.redirect(new URL("/login", req.url));
+  if (!req.cookies.get("cl_session")) return toLogin(req);
   return NextResponse.next();
 }
 

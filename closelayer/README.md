@@ -1,6 +1,6 @@
 # CloseLayer — prototype
 
-**The trust infrastructure for high-value transactions.** CloseLayer is software that coordinates the closing of high-value physical-asset transactions (initially superyachts) between buyers, sellers, brokers, counsel and **independent contracted institutions**: escrow providers that hold funds, institutional FX providers that convert currency, and underwriters that place protection.
+**The smarter way to close. More confidence. Less complexity.** CloseLayer is software that coordinates the closing of high-value physical-asset transactions ($100k–$25m; initially yachts) — *one deal, one link, one closing* — between buyers, sellers, brokers, counsel and **independent contracted institutions**: escrow providers that hold funds, institutional FX providers that convert currency, and underwriters that place protection.
 
 > **Prototype in simulation mode.** Fictional parties and data only. No real funds, payments, FX trades, insurance cover, custody or legal effect. This software is **not production-ready, regulated or certified**, and nothing in it is a confirmed partnership.
 
@@ -35,13 +35,17 @@ These are **researched candidates, not confirmed partnerships or integrations**.
 
 ## What the MVP demonstrates
 
+- **One deal. One link. One closing.** A broker (or principal) starts a closing from five fields — asset type, price, currency, buyer email, seller email — and receives one secure invitation link per party. The other side signs in, joins in one click, and sees only *their* role, *their* next step, the numbers and a plain-language "your money stays protected" explanation. Brokers and counsel see a delivery-style closing tracker (agreement → verified → payment details → deposit → inspection → balance → approved → settled) plus the full closing room.
+- **Cost that works on a $100,000 boat** (proposed test prices, to validate): Independent $0/month + a per-closing fee from $149 (≈0.15% of price, ≈1.5% of a 10% commission); Professional $99/month + from $99; tiers up to $999 for international deals; Enterprise custom. The landing page calculator shows the fee for any price.
+
 - Multi-tenant organizations, memberships (owner/admin/member/viewer) and role-based portals (principal, broker, counsel, partner, administrator).
 - Asset registry with configurable modules: superyacht, aircraft, real estate, fine art, collector vehicle, commercial equipment, precious metals, jewelry — each with its own identifiers, validation and closing templates, kept separate from the core engine.
 - Digital closing room: overview, milestone tracker, document vault (versioned, private, 60-second access links), verification / funding / FX / protection, settlement schedule & approvals, audit timeline.
 - Conditional closing engine where **closing conditions, legal authorizations / release consents, and the partner's settlement confirmation are separate records**. Approvals are bound to an *approval epoch*; any change to conditions, settlement items, price or a legal document makes earlier approvals stale.
 - Fraud controls from the product thesis: required "escrow payment details independently verified" condition; broker commissions itemized in the settlement schedule that every party approves; optional "protection confirmed in writing" condition.
 - FX exposure calculator (exact minor-unit arithmetic; e.g. €25m, 10% deposit, EUR/USD 1.10→1.15 ⇒ US$1,125,000 additional unhedged cost). Illustrative only.
-- Enterprise SaaS billing simulation: Independent brokerage (US$599/month), Enterprise brokerage licence, Platform & API, plus proposed per-closing technology fees. These are pricing assumptions to validate, not market rates.
+- SaaS billing simulation of the plans above (no subscription required for independent brokers). Pricing assumptions to validate, not market rates.
+- Legal non-negotiables built into the design: CloseLayer never holds customer funds, cannot block funds unilaterally or indefinitely, does not adjudicate disputes, does not sell insurance, gives no guarantees, and no automated process approves disbursements — release consents are recorded by humans and acted on only by the escrow provider.
 
 **Demo deal:** fictional €25,000,000 acquisition of *M/Y Aurelia Nova* by a Singapore family office (holding USD) from a Luxembourg seller via Monaco and French brokers; €2.5m simulated deposit confirmed by the escrow mock; buyer/seller verification records; USD→EUR institutional quote; title, class, survey and bill-of-sale documents; inspection conditions; itemized closing schedule. Two further fictional deals (aircraft, villa) exercise multi-asset and cross-tenant isolation.
 
@@ -148,7 +152,9 @@ The DB suite covers: cross-tenant reads/writes/inserts across every tenant table
 - **No encryption at the application layer** beyond the platform's at-rest encryption; no field-level encryption of PII; no data-retention or deletion workflows.
 - **Simulated partners always succeed** (identity verified, funds confirmed, disbursement confirmed). Real-world failure, partial funding, refunds, disputes and partner downtime are not modelled.
 - **Seeded approval epoch is high** ("Terms v34") because the seed exercises the real triggers; this is expected.
-- Email invitations, notifications, e-signature execution, CRM connectors and live FX/insurance quotes are not implemented.
+- **Invitation links are bearer links plus an email match.** The token (32 random bytes) is stored only as a SHA-256 hash, expires after 14 days, is single-use and revocable, and acceptance requires signing in with the invited email address. CloseLayer does not send email (the broker copies the link), and in local auth mode email addresses are not verified, so a person who registers the invited address and obtains the link can accept it. Use Supabase Auth with email verification (and MFA) before real use.
+- **Marketing claims:** do not advertise the platform as "the most secure" or similar superlatives without independent substantiation (penetration test, certification). The landing page states concrete controls instead.
+- Email delivery of invitations, notifications, e-signature execution, CRM connectors and live FX/insurance quotes are not implemented.
 
 ## Licence
 

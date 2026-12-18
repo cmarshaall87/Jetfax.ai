@@ -17,6 +17,7 @@ import {
   mapVerification, mapVersion,
 } from "../db/mappers";
 import { loadTxActor } from "./context";
+import { listInvitations, type InvitationRow } from "./invitations";
 import { fail } from "./result";
 
 export interface AssetSummary { id: string; name: string; assetClass: string; jurisdiction: string; identifiers: Record<string, string>; attributes: Record<string, unknown>; ownerOrgName: string }
@@ -33,6 +34,7 @@ export interface ClosingRoom {
   approvals: ApprovalRecord[];
   schedule: SettlementSchedule | null;
   audit: AuditEvent[];
+  invitations: InvitationRow[];
   actor: TxActor;
   readiness: Readiness;
 }
@@ -54,7 +56,7 @@ export async function getClosingRoom(userId: string, txId: string): Promise<Clos
     const v = canView(actor);
     if (!v.allowed) fail("NOT_FOUND", "Transaction not found.");
 
-    const [asset, parts, conds, docs, vers, verifs, funding, fx, approvals, sched, items, audit] = await sequential([
+    const [asset, parts, conds, docs, vers, verifs, funding, fx, approvals, sched, items, audit, invitations] = await sequential([
       () => db.query(`select a.*, o.name as owner_org_name from public.assets a
                   left join public.organizations o on o.id = a.owner_org_id where a.id = $1`, [transaction.assetId]),
       () => db.query(`select p.*, o.name as org_name, o.kind as org_kind, o.jurisdiction as org_jurisdiction, u.full_name as lead_user_name
@@ -80,6 +82,7 @@ export async function getClosingRoom(userId: string, txId: string): Promise<Clos
       () => db.query(`select e.*, u.full_name as actor_name from public.audit_events e
                   left join public.users u on u.id = e.actor_user_id
                  where e.transaction_id = $1 order by e.seq desc limit 250`, [txId]),
+      () => listInvitations(db, txId),
     ]);
 
     const versionsByDoc = new Map<string, ReturnType<typeof mapVersion>[]>();
@@ -106,6 +109,7 @@ export async function getClosingRoom(userId: string, txId: string): Promise<Clos
       approvals: approvals.rows.map(mapApproval),
       schedule,
       audit: audit.rows.map(mapAudit),
+      invitations,
       actor,
     };
     const readiness = evaluateReadiness({
@@ -165,46 +169,53 @@ function newReference(): string {
 
 export async function createTransaction(userId: string, input: z.input<typeof createTransactionSchema>): Promise<{ id: string; created: boolean }> {
   const p = createTransactionSchema.parse(input);
+  return withUser(userId, (db) => insertTransaction(db, p));
+}
+
+/**
+ * Creates a transaction inside an existing user-scoped (RLS) database
+ * transaction: the transaction row, the creator's participant row, the
+ * template's closing conditions and the initial settlement schedule.
+ */
+export async function insertTransaction(db: Db, p: z.output<typeof createTransactionSchema>): Promise<{ id: string; created: boolean }> {
   const priceMinor = parseMajorToMinor(p.price, p.currency);
   const { module: assetModule, template } = getTemplate(p.templateKey);
   const depositMinor = p.deposit ? parseMajorToMinor(p.deposit, p.currency) : bpsOf(priceMinor, template.defaultDepositBps);
   if (priceMinor <= 0) throw new DomainError("VALIDATION", "Price must be positive.");
   if (depositMinor > priceMinor) throw new DomainError("VALIDATION", "Deposit cannot exceed the price.");
 
-  return withUser(userId, async (db) => {
-    // duplicate submission (double-click / retry) returns the original transaction
-    const dup = await db.query("select id from public.transactions where idempotency_key = $1", [p.idempotencyKey]);
-    if (dup.rows[0]) return { id: dup.rows[0].id, created: false };
+  // duplicate submission (double-click / retry) returns the original transaction
+  const dup = await db.query("select id from public.transactions where idempotency_key = $1", [p.idempotencyKey]);
+  if (dup.rows[0]) return { id: dup.rows[0].id, created: false };
 
-    const asset = await db.query("select id, asset_class from public.assets where id = $1", [p.assetId]);
-    if (!asset.rows[0]) fail("NOT_FOUND", "Asset not found.");
-    if (asset.rows[0].asset_class !== assetModule.key) fail("VALIDATION", `Template ${template.label} does not apply to this asset class.`);
+  const asset = await db.query("select id, asset_class from public.assets where id = $1", [p.assetId]);
+  if (!asset.rows[0]) fail("NOT_FOUND", "Asset not found.");
+  if (asset.rows[0].asset_class !== assetModule.key) fail("VALIDATION", `Template ${template.label} does not apply to this asset class.`);
 
-    // The id is generated here rather than via RETURNING: the new row is not yet
-    // visible under the SELECT policy until the creator's participant row exists.
-    const txId = randomUUID();
+  // The id is generated here rather than via RETURNING: the new row is not yet
+  // visible under the SELECT policy until the creator's participant row exists.
+  const txId = randomUUID();
+  await db.query(
+    `insert into public.transactions (id, reference, title, asset_id, asset_class, template_key, created_by_org_id, created_by,
+       currency, price_minor, deposit_minor, target_closing_date, idempotency_key)
+     values ($12,$1,$2,$3,$4,$5,$6,auth.uid(),$7,$8,$9,$10,$11)`,
+    [newReference(), p.title, p.assetId, assetModule.key, template.key, p.organizationId, p.currency, priceMinor, depositMinor,
+      p.targetClosingDate || null, p.idempotencyKey, txId]);
+
+  await db.query(
+    `insert into public.transaction_participants (transaction_id, organization_id, party_role, lead_user_id, added_by)
+     values ($1,$2,$3,auth.uid(),auth.uid())`, [txId, p.organizationId, p.partyRole]);
+
+  for (const [i, c] of template.conditions.entries()) {
     await db.query(
-      `insert into public.transactions (id, reference, title, asset_id, asset_class, template_key, created_by_org_id, created_by,
-         currency, price_minor, deposit_minor, target_closing_date, idempotency_key)
-       values ($12,$1,$2,$3,$4,$5,$6,auth.uid(),$7,$8,$9,$10,$11)`,
-      [newReference(), p.title, p.assetId, assetModule.key, template.key, p.organizationId, p.currency, priceMinor, depositMinor,
-        p.targetClosingDate || null, p.idempotencyKey, txId]);
-
-    await db.query(
-      `insert into public.transaction_participants (transaction_id, organization_id, party_role, lead_user_id, added_by)
-       values ($1,$2,$3,auth.uid(),auth.uid())`, [txId, p.organizationId, p.partyRole]);
-
-    for (const [i, c] of template.conditions.entries()) {
-      await db.query(
-        `insert into public.closing_conditions (transaction_id, code, title, description, category, responsible_party_role, required,
-           requires_evidence, linked_funding_kind, verification_kind, verification_subject_role, sort_order)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-        [txId, c.code, c.title, c.description, c.category, c.responsible, c.required, !!c.requiresEvidence,
-          c.fundingKind ?? null, c.verification?.kind ?? null, c.verification?.subject ?? null, (i + 1) * 10]);
-    }
-    await db.query("select public.initialize_settlement_schedule($1)", [txId]);
-    return { id: txId, created: true };
-  });
+      `insert into public.closing_conditions (transaction_id, code, title, description, category, responsible_party_role, required,
+         requires_evidence, linked_funding_kind, verification_kind, verification_subject_role, sort_order)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      [txId, c.code, c.title, c.description, c.category, c.responsible, c.required, !!c.requiresEvidence,
+        c.fundingKind ?? null, c.verification?.kind ?? null, c.verification?.subject ?? null, (i + 1) * 10]);
+  }
+  await db.query("select public.initialize_settlement_schedule($1)", [txId]);
+  return { id: txId, created: true };
 }
 
 // ---------------------------------------------------------------------------

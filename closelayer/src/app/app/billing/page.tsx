@@ -33,14 +33,14 @@ export default async function Billing() {
             <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Plan</p><p className="mt-1 font-serif text-2xl text-navy-900">{plans.find((p) => p.key === sub.plan)?.name ?? sub.plan}</p></div>
             <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Status</p><p className="mt-2"><StatusPill status={sub.status} /></p></div>
             <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Seats</p><p className="mt-1 font-serif text-2xl text-navy-900">{sub.seats}</p></div>
-            <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Renews</p><p className="mt-1 text-sm text-navy-900"><Money minor={sub.amountMinor} currency={sub.currency} /> / {sub.billingInterval} · {formatDate(sub.currentPeriodEnd)}</p></div>
+            <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Renews</p><p className="mt-1 text-sm text-navy-900">{sub.amountMinor === 0 ? "No subscription fee" : <><Money minor={sub.amountMinor} currency={sub.currency} /> / {sub.billingInterval}</>} · {formatDate(sub.currentPeriodEnd)}</p></div>
           </CardContent>
         </Card>
       )}
       <div className="grid gap-4 lg:grid-cols-3">
         {plans.map((p) => (
           <Card key={p.key} className={cn(sub?.plan === p.key && "border-gold-500 ring-1 ring-gold-400")}>
-            <CardHeader><p className="eyebrow">{p.audience}</p><CardTitle>{p.name}</CardTitle><CardDescription><Money minor={p.priceMinor} currency={p.currency} /> per {p.interval} · {p.seats} seats</CardDescription></CardHeader>
+            <CardHeader><p className="eyebrow">{p.audience}</p><CardTitle>{p.name}</CardTitle><CardDescription>{p.key === "enterprise" ? "Custom annual licence" : p.priceMinor === 0 ? "$0 per month — pay per closing" : <><Money minor={p.priceMinor} currency={p.currency} /> per {p.interval}</>} · {p.seats} seats</CardDescription></CardHeader>
             <CardContent>
               <ul className="space-y-1.5 text-sm">{p.features.map((f) => <li key={f} className="flex gap-2"><span className="mt-2 size-1 rounded-full bg-gold-500" aria-hidden />{f}</li>)}</ul>
               {admin && sub?.plan !== p.key && (
@@ -56,13 +56,13 @@ export default async function Billing() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Per-closing technology fees</CardTitle>
-          <CardDescription>Proposed pricing assumptions to validate with customers — not established market rates. CloseLayer charges for software only: escrow, FX and insurance charges are disclosed and billed separately by those independent providers.</CardDescription>
+          <CardTitle>Per-closing fees</CardTitle>
+          <CardDescription>Charged only when a closing is opened. Scaled to deal size so smaller boats stay affordable. Proposed test prices — not established market rates. Escrow, FX and insurance are quoted and billed separately by those independent providers.</CardDescription>
         </CardHeader>
         <CardContent className="px-0">
           <Table>
-            <THead><TR><TH>Fee</TH><TH className="text-right">Proposed range</TH></TR></THead>
-            <TBody>{billing.transactionFees().map((f) => <TR key={f.key}><TD>{f.label}</TD><TD className="text-right"><Money minor={f.fromMinor} currency={f.currency} /> – <Money minor={f.toMinor} currency={f.currency} /></TD></TR>)}</TBody>
+            <THead><TR><TH>Purchase price</TH><TH className="text-right">Independent</TH><TH className="text-right">Professional</TH></TR></THead>
+            <TBody>{billing.transactionFees().map((f) => <TR key={f.key}><TD>{f.label}</TD><TD className="text-right"><Money minor={f.independentMinor} currency={f.currency} /></TD><TD className="text-right"><Money minor={f.professionalMinor} currency={f.currency} /></TD></TR>)}</TBody>
           </Table>
         </CardContent>
       </Card>

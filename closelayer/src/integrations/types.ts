@@ -112,7 +112,7 @@ export interface BillingPlan {
 export interface BillingProvider extends ProviderInfo {
   plans(): BillingPlan[];
   /** Proposed per-closing technology fees (software only; partner charges are disclosed and billed by partners). */
-  transactionFees(): { key: string; label: string; fromMinor: number; toMinor: number; currency: string }[];
+  transactionFees(): { key: string; label: string; independentMinor: number; professionalMinor: number; currency: string }[];
   changePlan(input: { customerRef: string; plan: "starter" | "professional" | "enterprise" }):
     Promise<PartnerEvent<{ customerRef: string; plan: string; status: "active"; amountMinor: number; currency: string; interval: "month" | "year"; seats: number; currentPeriodEnd: string }>>;
   listInvoices(customerRef: string, plan: string): Promise<{ id: string; number: string; amountMinor: number; currency: string; status: "paid" | "open"; periodStart: string; simulated: true }[]>;
